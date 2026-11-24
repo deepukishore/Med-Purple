@@ -5,35 +5,35 @@ export const fonts = {
   body: "Manrope_400Regular",
   medium: "Manrope_500Medium",
   bold: "Manrope_700Bold",
-  display: "DMSerifDisplay_400Regular",
+  display: "Fredoka_600SemiBold",
 };
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "transparent" },
   content: { padding: 18, paddingBottom: 36, gap: 20 },
   title: {
     fontFamily: fonts.display,
-    fontSize: 34,
-    lineHeight: 40,
+    fontSize: 36,
+    lineHeight: 42,
     color: colors.ink,
     letterSpacing: -0.5,
   },
   subtitle: {
     fontFamily: fonts.body,
-    fontSize: 14,
-    lineHeight: 22,
+    fontSize: 15,
+    lineHeight: 23,
     color: colors.muted,
     marginTop: 7,
   },
   heading: {
     fontFamily: fonts.bold,
-    fontSize: 18,
+    fontSize: 20,
     lineHeight: 26,
     color: colors.ink,
   },
   body: {
     fontFamily: fonts.body,
-    fontSize: 16,
-    lineHeight: 25,
+    fontSize: 17,
+    lineHeight: 26,
     color: colors.ink,
   },
   small: {

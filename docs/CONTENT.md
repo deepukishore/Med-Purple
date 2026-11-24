@@ -30,4 +30,4 @@ The videos have no narration. The captions and transcript are the content. Suppl
 
 ## Fonts and icons
 
-Manrope and DM Serif Display are self-hosted through Fontsource on web and Expo Google Fonts on native. Phosphor is used on web; Ionicons is used for native navigation and controls. Brand assets and medical geometry are original. See the third-party notices for license details.
+Manrope and Fredoka are self-hosted through Fontsource on web and Expo Google Fonts on native. Phosphor is used on web; Ionicons is used for native navigation and controls. Brand assets and medical geometry are original. See the third-party notices for license details.

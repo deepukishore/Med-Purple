@@ -8,7 +8,8 @@ The app is a purple field notebook for medical study: warm paper, deep violet in
 
 - Colors, type, spacing, radii, elevation, and motion live in `shared/design-tokens/*.json`; `tokens.css` is the web fallback map. Keep both aligned.
 - Light and dark palettes share semantic roles in `shared/design-tokens/colors.json`. The app follows the system preference on first visit, then persists the student's explicit theme choice.
-- Display: DM Serif Display for page-level headlines only. Body and controls: Manrope.
+- Display: Fredoka for expressive headlines and section headings. Body and controls: Manrope, at a more comfortable reading size.
+- Dark mode uses a deeper ink canvas, distinct raised cards, and brighter accessible purple accents; keep navigation and controls on the same semantic tokens.
 - Paper surfaces and violet carry the interface. Use mint for positive study feedback and muted red for errors. Do not use cyan accents, decorative gradients, glass surfaces, emoji icons, or stock feature-card grids.
 - Use Phosphor icons at a consistent 16–20px stroke weight. Use 44px minimum touch targets.
 - Prefer paper-like borders and short, grounded shadows over floating glass panels. Cards should be used when content needs a boundary, not as a repeated default container.

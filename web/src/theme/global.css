@@ -7,7 +7,10 @@
 @import "@fontsource/manrope/latin-600.css";
 @import "@fontsource/manrope/latin-700.css";
 @import "@fontsource/manrope/latin-800.css";
-@import "@fontsource/dm-serif-display/latin-400.css";
+@import "@fontsource/fredoka/latin-400.css";
+@import "@fontsource/fredoka/latin-500.css";
+@import "@fontsource/fredoka/latin-600.css";
+@import "@fontsource/fredoka/latin-700.css";
 @import "../../../tokens.css";
 * {
   box-sizing: border-box;
@@ -23,6 +26,7 @@ body {
   background: var(--canvas);
   color: var(--ink);
   font-family: var(--font-body), sans-serif;
+  font-size: 1.0625rem;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -108,22 +112,26 @@ h3 em {
 }
 h1 {
   font-family: var(--font-display), Georgia, serif;
-  font-size: clamp(2rem, 3.2vw, 3.5rem);
-  line-height: 1.08;
-  font-weight: 400;
-  letter-spacing: -0.035em;
+  font-size: clamp(2.35rem, 3.8vw, 4rem);
+  line-height: 1.04;
+  font-weight: 600;
+  letter-spacing: -0.025em;
   text-wrap: balance;
   overflow-wrap: break-word;
   min-width: 0;
 }
 h2 {
-  font-size: 1.12rem;
-  line-height: 1.35;
-  letter-spacing: -0.025em;
+  font-family: var(--font-display), sans-serif;
+  font-size: var(--text-subheading);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 h3 {
-  font-size: 1rem;
+  font-family: var(--font-display), sans-serif;
+  font-size: var(--text-body);
+  font-weight: 500;
   line-height: 1.5;
 }
 img,
@@ -199,14 +207,14 @@ textarea:user-valid {
   box-shadow: 0 0 0 3px var(--success-tint);
 }
 label {
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 700;
 }
 button {
   color: inherit;
 }
 small {
-  font-size: 0.8rem;
+  font-size: var(--text-caption);
   color: var(--muted);
 }
 .prose {
@@ -379,7 +387,7 @@ a[class*="Button"]:hover {
     font-size: 15px;
   }
   h1 {
-    font-size: clamp(1.9rem, 8vw, 2.4rem);
+    font-size: clamp(2.05rem, 8vw, 2.65rem);
   }
   input,
   select,
@@ -440,7 +448,6 @@ html[data-theme="dark"] body {
 }
 html[data-theme="dark"] .topbar,
 html[data-theme="dark"] [class*="topbar"],
-html[data-theme="dark"] [class*="sidebar"],
 html[data-theme="dark"] [class*="bottomNav"],
 html[data-theme="dark"] [class*="smallNote"],
 html[data-theme="dark"] [class*="accountLinks"] a {
@@ -449,11 +456,18 @@ html[data-theme="dark"] [class*="accountLinks"] a {
   border-color: var(--line);
   box-shadow: none;
 }
+html[data-theme="dark"] [class*="menuButton"],
+html[data-theme="dark"] [class*="sidebar"] a:hover,
+html[data-theme="dark"] [class*="preference"]:hover {
+  border-color: var(--line);
+  color: var(--ink);
+  background: var(--purple-100);
+}
 html[data-theme="dark"] [class*="topRight"] :is(button, a, input),
 html[data-theme="dark"] [class*="preference"] {
   border-color: var(--line);
   color: var(--ink);
-  background: var(--surface);
+  background: var(--surface-raised);
   box-shadow: none;
 }
 html[data-theme="dark"] [class*="preference"][aria-pressed="true"] {
@@ -478,7 +492,7 @@ html[data-theme="dark"] [class*="empty"],
 html[data-theme="dark"] [class*="Empty"] {
   border-color: var(--line);
   color: var(--ink);
-  background: var(--surface);
+  background: var(--surface-raised);
   box-shadow: 0 3px 0 rgba(0, 0, 0, .18);
 }
 html[data-theme="dark"] [class*="practiceScene"],

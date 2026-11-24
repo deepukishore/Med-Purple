@@ -1,7 +1,7 @@
 {
   "scanned": "2026-11-12",
   "findings": {
-    "fonts": "Manrope and DM Serif Display in web/src/theme/global.css; Manrope in shared/design-tokens/typography.json",
+    "fonts": "Manrope and Fredoka in shared/design-tokens/typography.json with web and native font loaders",
     "palette": "Purple and warm-paper values in shared/design-tokens/colors.json; CSS fallbacks in tokens.css",
     "motion": "Shared duration and easing tokens in shared/design-tokens/motion.json; CSS module animations and reduced-motion rules",
     "spacing": "Shared spacing, radii, and elevation in shared/design-tokens/spacing.json",

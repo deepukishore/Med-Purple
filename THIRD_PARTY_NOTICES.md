@@ -16,7 +16,7 @@ The original Med Purple source and authored media are supplied in this project f
 | psycopg | LGPL-3.0 with linking exceptions; binary component notices apply |
 | PostgreSQL | PostgreSQL License |
 | Phosphor Icons, Ionicons | MIT |
-| Manrope, DM Serif Display | SIL Open Font License 1.1 |
+| Manrope, Fredoka | SIL Open Font License 1.1 |
 | DejaVu Sans in generated videos | DejaVu font license (Bitstream Vera derivative) |
 
 OpenStax pages are linked for reference. The web human-body atlas bundles five selected Z-Anatomy / BodyParts3D anatomical mesh layers, exported by nqwrc/3d-anatomy. Required attributions and upstream notices are included in `web/public/atlas/ATTRIBUTION.md`, `License.txt`, `LICENSE`, and `NOTICE`. Restricted nervous and visceral bundles are excluded from public assets. Selected geometry retains its upstream attribution and share-alike terms. Google Draco decoding files are Apache-2.0. No textbook illustration, commercial video, or scraped creator content is bundled. Font license copies are included under `docs/licenses/` where supplied by the installed packages. `package-lock.json` identifies the exact resolved JS dependency graph; Python dependencies are pinned in `backend/requirements.txt`.

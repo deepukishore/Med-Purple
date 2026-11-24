@@ -39,7 +39,7 @@
   text-transform: uppercase;
 }
 .lessonHead h1,
-.missing h1 { margin: 9px 0 5px; color: #251a31; font: 500 clamp(2rem, 4vw, 3.2rem)/1.02 "DM Serif Display", Georgia, serif; letter-spacing: -0.035em; }
+.missing h1 { margin: 9px 0 5px; color: #251a31; font: 500 clamp(2rem, 4vw, 3.2rem)/1.02 "Fredoka", sans-serif; letter-spacing: -0.035em; }
 .lessonHead p { max-width: 760px; margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.6; }
 .durationPill { flex: 0 0 auto; border: 1px solid #ded0e8; border-radius: 999px; padding: 10px 14px; color: #624773; background: #fffdfc; font-size: 0.7rem; font-weight: 800; }
 .objectives { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 18px; border-block: 1px solid #e8deed; padding: 12px 0; }
@@ -89,7 +89,7 @@
 .viewTools button:hover,.viewTools button:focus-visible { border-color: #dff49b; color: #dff49b; }
 .chapterPanel { display: flex; flex-direction: column; padding: 28px 24px 22px; border-left: 1px solid #ffffff14; background: linear-gradient(155deg, #20192a, #181420 80%); }
 .chapterKicker { color: #d2c0df; }
-.chapterPanel h2 { margin: 13px 0 10px; font: 500 clamp(1.35rem,2.2vw,2rem)/1.08 "DM Serif Display", Georgia, serif; }
+.chapterPanel h2 { margin: 13px 0 10px; font: 500 clamp(1.35rem,2.2vw,2rem)/1.08 "Fredoka", sans-serif; }
 .caption { margin: 0; color: #d0c5d8; font-size: 0.81rem; line-height: 1.7; }
 .subtitleBlock { margin-top: 24px; padding: 13px 14px; border-left: 2px solid #dff49b; background: #ffffff08; }
 .subtitleBlock > span,.selectedInfo > span { display: block; color: #a995b9; font-size: 0.55rem; }
@@ -123,7 +123,7 @@
 .chapterList button strong { font-size: 0.62rem; line-height: 1.25; }
 .motionNote { color: #74677b; font-size: 0.68rem; }
 .lessonFooter { justify-content: space-between; gap: 22px; margin-top: 24px; padding: 24px 26px; border: 1px solid #e4d8eb; border-radius: 18px; background: linear-gradient(110deg,#f8f2fc,#fffdf8); }
-.lessonFooter h2 { margin: 7px 0 3px; color: #2b2134; font: 500 1.45rem/1.1 "DM Serif Display", Georgia, serif; }
+.lessonFooter h2 { margin: 7px 0 3px; color: #2b2134; font: 500 1.45rem/1.1 "Fredoka", sans-serif; }
 .lessonFooter p { margin: 0; color: var(--muted); font-size: 0.72rem; line-height: 1.5; }
 .quizLink,.lessonBack a { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
 .quizLink { flex: 0 0 auto; min-height: 45px; padding: 11px 15px; border-radius: 11px; background: #dff49b; color: #2f2637; font-size: 0.7rem; font-weight: 850; }

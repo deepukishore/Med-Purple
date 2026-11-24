@@ -23,6 +23,7 @@ export function applyTheme(mode) {
     paper: palette.canvas,
     "paper-raised": palette.surface,
     surface: palette.surface,
+    "surface-raised": palette.surfaceRaised,
     line: palette.line,
     accent: palette.accent,
     "accent-ink": palette.accentInk,

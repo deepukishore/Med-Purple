@@ -1,14 +1,14 @@
 {
   "body": "Manrope",
-  "display": "DM Serif Display",
+  "display": "Fredoka",
   "sizes": {
     "caption": 13,
     "small": 14,
-    "body": 16,
-    "subheading": 20,
-    "heading": 28,
-    "hero": 44,
-    "display": 56
+    "body": 17,
+    "subheading": 22,
+    "heading": 32,
+    "hero": 52,
+    "display": 68
   },
   "weights": {
     "regular": 400,

@@ -51,12 +51,13 @@
   --color-success-tint: #e5f0e6;
   --color-danger: #a84353;
   --color-danger-tint: #f5e7e7;
-  --font-display: "DM Serif Display", Georgia, serif;
+  --font-display: "Fredoka", ui-rounded, sans-serif;
   --font-body: "Manrope", ui-sans-serif, system-ui, sans-serif;
   --paper: var(--color-paper);
   --paper-raised: var(--color-paper-raised);
   --canvas: var(--color-paper);
   --surface: var(--color-paper-raised);
+  --surface-raised: #ffffff;
   --ink: var(--color-ink);
   --muted: var(--color-muted);
   --line: var(--color-rule);

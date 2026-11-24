@@ -9,7 +9,7 @@ import {
   Manrope_500Medium,
   Manrope_700Bold,
 } from "@expo-google-fonts/manrope";
-import { DMSerifDisplay_400Regular } from "@expo-google-fonts/dm-serif-display";
+import { Fredoka_600SemiBold } from "@expo-google-fonts/fredoka";
 import { AppProvider } from "./src/context/AppContext";
 import RootNavigator from "./src/navigation/RootNavigator";
 import { Skeleton, ErrorState } from "./src/components/States";
@@ -93,7 +93,7 @@ export default function App() {
     Manrope_400Regular,
     Manrope_500Medium,
     Manrope_700Bold,
-    DMSerifDisplay_400Regular,
+    Fredoka_600SemiBold,
   });
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
