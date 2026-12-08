@@ -133,6 +133,7 @@ export default function SavedStudy({ kind }) {
           </p>
         </div>
         <div className={s.row}>
+          {flash && <Button to="/recall" variant="secondary"><Stack size={17} /> Study from your notes</Button>}
           <Button variant="secondary" onClick={() => window.print()}>
             <Printer size={17} /> Print / PDF
           </Button>

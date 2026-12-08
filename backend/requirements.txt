@@ -8,5 +8,8 @@ pwdlib[argon2]==0.2.1
 alembic==1.16.5
 email-validator==2.2.0
 httpx==0.28.1
+pypdf==7.3.1
+youtube-transcript-api==1.2.6
+defusedxml==0.7.1
 pytest==8.4.2
 tzdata==2026.4; sys_platform == "win32"

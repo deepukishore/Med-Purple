@@ -12,6 +12,7 @@ const Home = lazy(() => import("../pages/Home")),
   ExamPrep = lazy(() => import("../pages/ExamPrep")),
   Clinical = lazy(() => import("../pages/Clinical")),
   StudyHub = lazy(() => import("../pages/StudyHub")),
+  RecallStudio = lazy(() => import("../pages/RecallStudio")),
   Toolbox = lazy(() => import("../pages/Toolbox")),
   Preferences = lazy(() => import("../pages/Preferences")),
   Captures = lazy(() => import("../pages/Captures")),
@@ -105,6 +106,7 @@ export default function AppRoutes() {
             <Route path="exam-prep" element={<ExamPrep />} />
             <Route path="clinical" element={<Clinical />} />
             <Route path="study-tools" element={<StudyHub />} />
+            <Route path="recall" element={<RecallStudio />} />
             <Route path="toolbox" element={<Toolbox />} />
             <Route path="preferences" element={<Preferences />} />
             <Route path="captures" element={<Captures />} />

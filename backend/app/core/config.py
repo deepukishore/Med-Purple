@@ -3,6 +3,8 @@ from pydantic import model_validator
 
 
 class Settings(BaseSettings):
+    openai_api_key: str = ""
+    recall_model: str = "gpt-4o-mini"
     database_url: str = (
         "mysql+pymysql://medpurple:medpurple@localhost:13306/medpurple?charset=utf8mb4"
     )

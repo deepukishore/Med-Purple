@@ -166,6 +166,32 @@ class SavedItem(Base):
     __table_args__ = (UniqueConstraint("user_id", "clip_id", "kind"),)
 
 
+class RecallDeck(Base):
+    __tablename__ = "recall_decks"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(150))
+    source: Mapped[str] = mapped_column(JSON)
+    cards: Mapped[list] = mapped_column(JSON)
+    podcast: Mapped[list] = mapped_column(JSON)
+    progress: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class RecallRound(Base):
+    __tablename__ = "recall_rounds"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    deck_id: Mapped[str] = mapped_column(ForeignKey("recall_decks.id", ondelete="CASCADE"), index=True)
+    challenge: Mapped[str | None] = mapped_column(String(36), index=True)
+    mode: Mapped[str] = mapped_column(String(16))
+    items: Mapped[list] = mapped_column(JSON)
+    answers: Mapped[list] = mapped_column(JSON, default=list)
+    deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    xp: Mapped[int] = mapped_column(Integer, default=0)
+    __table_args__ = (UniqueConstraint("challenge", "user_id"),)
+
+
 class Goal(Base):
     __tablename__ = "goals"
     user_id: Mapped[str] = mapped_column(

@@ -37,7 +37,7 @@ export default function Tutor() {
             study step.
           </p>
         </div>
-        <Sparkle size={36} color="#9670ca" />
+        <Button to="/recall" variant="secondary"><Sparkle size={18} /> Teach back your notes</Button>
       </div>
       <section className={s.panel}>
         <form className={s.form} onSubmit={ask}>

@@ -7,6 +7,8 @@ from app.services.mcq_journey import mcq_journey
 
 # Points and daily caps are enforced on the server. Finite library rewards have no cap.
 RULES = {
+    "recall_practice": (5, 30, "Practice a concept from a study deck", "/recall"),
+    "recall_quiz": (20, 100, "Complete a study deck quiz", "/recall"),
     "question": (10, None, "Try a new MCQ", "/mcqs"),
     "correct_answer": (10, None, "Get a question right for the first time", "/mcqs"),
     "mcq_quest": (0, None, "Complete MCQ quests (15–75 XP each)", "/mcqs"),

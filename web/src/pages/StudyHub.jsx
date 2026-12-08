@@ -146,7 +146,7 @@ export default function StudyHub() {
           <h1>Build a study session that fits real life.</h1>
           <p>Mix questions, cards, notes, and videos, then choose five minutes, fifteen, or a full hour.</p>
         </div>
-        <Button to="/planner" variant="white" small><CalendarDots size={17} /> Open planner</Button>
+        <div className={s.row}><Button to="/recall" variant="white" small><Stack size={17} /> Recall studio</Button><Button to="/planner" variant="white" small><CalendarDots size={17} /> Open planner</Button></div>
       </section>
       <div className={s.grid}>
         <div className={s.stack}>

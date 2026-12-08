@@ -27,6 +27,7 @@ import usePageMeta from "../hooks/usePageMeta";
 import s from "./Studio.module.css";
 
 const tools = [
+  ["Recall studio", "/recall", "Learn from your lecture notes with teach-back, spaced reviews, and class challenges.", Stack, "Practice", "violet"],
   ["Question practice", "/mcqs", "Practice with explanations and revisit the questions that need another look.", Brain, "Practice", "violet"],
   ["Mistake review", "/mcqs?mode=mistakes", "Return to missed answers and read each explanation again.", BookmarkSimple, "Practice", "peach"],
   ["Anatomy atlas", "/anatomy", "Explore named structures in the layered body atlas or study schematic organs.", Cube, "Explore", "mint"],

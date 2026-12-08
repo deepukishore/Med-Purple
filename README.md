@@ -39,7 +39,19 @@ npm run web
 
 4. Open **http://localhost:4173**. Keep the frontend terminal open.
 
-The backend reads its MySQL connection from `backend/.env`. Apply schema changes with Alembic after pulling backend migrations. The latest migration adds persistent study stories, including their audiences, interactions, and highlights.
+The backend reads its MySQL connection from `backend/.env`. Apply schema changes with Alembic after pulling backend migrations.
+
+### Recall studio
+
+Open **Learn → Recall studio** or visit `/recall`. The foundation sampler lets you try spaced recall, quizzes, audio playback and class challenges immediately.
+
+For custom decks and teach-back, install the updated backend requirements, run `python -m alembic upgrade head` in `backend/`, and set `OPENAI_API_KEY` in `backend/.env`. Restart the API after changing the environment. The default `RECALL_MODEL` is `gpt-4o-mini`. A replacement model must support strict JSON Schema outputs for Chat Completions.
+
+Import pasted notes, a text-based PDF, a DOCX or UTF-8 TXT file, or a captioned YouTube video. Uploads are limited to 5 MB and extracted sources to 60,000 characters. If captions are unavailable, paste the transcript. Generation sends the extracted material to OpenAI. The backend saves the source text, deck and progress under the student's account.
+
+Each generated deck includes source excerpts, exam questions, teach-back feedback and a conversational script for browser speech synthesis. Audio length varies with the device voice. Spaced reviews use SM-2 intervals. Mastery counts cards recalled successfully on at least two different study days whose latest rating is Good or Easy. Exam Tomorrow prioritizes the weakest fifth of practiced topics with evidence of difficulty, repeats misses, and ends at completion or after 15 minutes.
+
+Starting a class challenge creates an invite link to a five-question round. Each participant gets a two-minute timer and one attempt per challenge. Friends need access to the same app host for the link to work.
 
 ### Check that everything is running
 

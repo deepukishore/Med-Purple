@@ -31,6 +31,7 @@ from app.api import (
     activities,
     features,
     productivity,
+    recall,
     realtime,
     stories,
 )
@@ -134,6 +135,7 @@ for module in (
     activities,
     features,
     productivity,
+    recall,
     realtime,
     stories,
 ):

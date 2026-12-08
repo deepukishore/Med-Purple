@@ -34,6 +34,7 @@ export function SocialTabs() {
       <NavLink to="/community">Community</NavLink>
       <NavLink to="/doubts">Doubts</NavLink>
       <NavLink to="/students">Students</NavLink>
+      <NavLink to="/recall">Class challenges</NavLink>
     </nav>
   );
 }

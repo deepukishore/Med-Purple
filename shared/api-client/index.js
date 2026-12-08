@@ -13,7 +13,7 @@ export function createApi({ baseUrl, storage, native = false }) {
   const raw = async (path, options = {}) => {
     let response;
     const controller = new AbortController();
-    const deadline = setTimeout(() => controller.abort(), 15000);
+    const deadline = setTimeout(() => controller.abort(), options.timeoutMs ?? 15000);
     try {
       response = await fetch(`${baseUrl}${path}`, {
         ...options,
@@ -138,8 +138,8 @@ export function createApi({ baseUrl, storage, native = false }) {
       await storage?.remove?.();
     },
     get: (path) => request(path),
-    post: (path, data) =>
-      request(path, { method: "POST", body: JSON.stringify(data ?? {}) }),
+    post: (path, data, { timeoutMs } = {}) =>
+      request(path, { method: "POST", body: JSON.stringify(data ?? {}), timeoutMs }),
     patch: (path, data) =>
       request(path, { method: "PATCH", body: JSON.stringify(data) }),
     put: (path, data) =>
