@@ -1,6 +1,7 @@
 import { BookmarkSimple, CheckCircle, XCircle } from "@phosphor-icons/react";
 import Button from "./Button";
 import StudyBuddy from "./StudyBuddy";
+import AnswerConfidence, {ConfidenceFeedback} from "./AnswerConfidence";
 import u from "./ui.module.css";
 import s from "../pages/MCQs.module.css";
 export default function QuestionCard({
@@ -8,6 +9,8 @@ export default function QuestionCard({
   index,
   total,
   selected,
+  confidence,
+  onConfidence,
   onSelect,
   result,
   onSubmit,
@@ -53,7 +56,7 @@ export default function QuestionCard({
             disabled={!!result || pending}
           >
             <span className={s.letter}>{String.fromCharCode(65 + i)}</span>
-            <span style={{ flex: 1 }}>{option}</span>
+            <span style={{ flex: 1 }}>{option}{result?.review_due && result.correct && result.confidence === "guessed" && i === selected && <small> · Review {result.review_due}</small>}</span>
             {result && i === result.correct_index && (
               <CheckCircle size={21} color="var(--success)" />
             )}
@@ -94,6 +97,7 @@ export default function QuestionCard({
           </a>
         </div>
       )}
+      {result ? <ConfidenceFeedback result={result} /> : <AnswerConfidence value={confidence} onChange={onConfidence} disabled={pending} />}
       {requestError && (
         <p role="alert" style={{ color: "var(--danger)", marginTop: 16 }}>
           {requestError}

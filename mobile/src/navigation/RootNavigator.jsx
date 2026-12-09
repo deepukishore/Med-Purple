@@ -24,6 +24,8 @@ import ProgressScreen from "../screens/ProgressScreen";
 import LecturesScreen from "../screens/LecturesScreen";
 import ResourcesScreen from "../screens/ResourcesScreen";
 import NotesScreen from "../screens/NotesScreen";
+import NotebookScreen from "../screens/NotebookScreen";
+import OfflineReview,{OfflineSync} from "../screens/OfflineReview";
 import FlashcardsScreen from "../screens/FlashcardsScreen";
 import TermsScreen from "../screens/TermsScreen";
 import PrivacyScreen from "../screens/PrivacyScreen";
@@ -135,9 +137,9 @@ export default function RootNavigator() {
   const { user, loading, error, initialize } = useApp();
   const reducedMotion = useReducedMotion();
   if (loading) return <Skeleton />;
-  if (error) return <ErrorState message={error} onRetry={initialize} />;
+  if (error) return <OfflineReview reconnect={initialize}/>;
   return (
-    <NavigationContainer
+    <><OfflineSync owner={user?.id}/><NavigationContainer
       theme={{
         ...DefaultTheme,
         colors: {
@@ -185,6 +187,8 @@ export default function RootNavigator() {
           ["Lectures", LecturesScreen, "Lectures"],
           ["Resources", ResourcesScreen, "Resources"],
           ["Notes", NotesScreen, "Notes"],
+          ["Notebook",NotebookScreen,"Mistake notebook"],
+          ["OfflineReview", OfflineReview, "Offline review"],
           ["Flashcards", FlashcardsScreen, "Flashcards"],
           ["Terms", TermsScreen, "Terms of Service"],
           ["Privacy", PrivacyScreen, "Privacy Policy"],
@@ -201,6 +205,6 @@ export default function RootNavigator() {
           />
         ))}
       </Stack.Navigator>
-    </NavigationContainer>
+    </NavigationContainer></>
   );
 }

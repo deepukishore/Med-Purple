@@ -21,7 +21,7 @@ def schedule(previous, rating, today):
     if previous.get("day") != day or quality < 3:
         gap = 5 - quality
         ease = max(1.3, ease + 0.1 - gap * (0.08 + 0.02 * gap))
-    return {**previous, "ease": round(ease, 2), "repetitions": repetitions,
+    return {**previous, "confidence": None, "confident_miss": False, "ease": round(ease, 2), "repetitions": repetitions,
             "interval": interval, "day": day, "due": (today + timedelta(days=interval)).isoformat(),
             "recent": [*previous.get("recent", []), quality][-5:],
             "version": previous.get("version", 0) + 1}
@@ -44,5 +44,7 @@ def weak_cards(deck):
                 candidates[topic].append(index)
     if not candidates:
         return []
-    ranked = sorted(candidates, key=lambda topic: (sum(topics[topic]) / len(topics[topic]), topic))
+    ranked = sorted(candidates, key=lambda topic: (
+        not any(deck.progress[str(i)].get("confident_miss") for i in candidates[topic]),
+        sum(topics[topic]) / len(topics[topic]), topic))
     return [i for topic in ranked[:ceil(len(topics) / 5)] for i in candidates[topic]]

@@ -58,6 +58,13 @@ def reviews(user=Depends(current_user), db: Session = Depends(get_db)):
 
 @router.post("/flashcards/{item_id}/review")
 def review(item_id: str, data: ReviewIn, user=Depends(current_user), db: Session = Depends(get_db)):
+    lock_rewards(db, user)
+    result = save_review(db, user, item_id, data.rating)
+    db.commit()
+    return result
+
+
+def save_review(db, user, item_id, rating):
     item = db.get(SavedItem, item_id)
     if not item or item.user_id != user.id or item.kind != "flashcard":
         raise HTTPException(404, "Flashcard not found.")
@@ -66,7 +73,7 @@ def review(item_id: str, data: ReviewIn, user=Depends(current_user), db: Session
     if not entry:
         entry = CardReview(item_id=item_id, user_id=user.id, interval=0, reviews=0)
         db.add(entry)
-    entry.interval = 0 if data.rating == "again" else min(180, max(1 if data.rating == "good" else 3, entry.interval * (2 if data.rating == "good" else 3)))
+    entry.interval = 0 if rating == "again" else min(180, max(1 if rating == "good" else 3, entry.interval * (2 if rating == "good" else 3)))
     entry.reviews += 1
     entry.due = local_today(user) + timedelta(days=entry.interval)
     award(db, user, "review:" + item_id, "review")
@@ -75,7 +82,6 @@ def review(item_id: str, data: ReviewIn, user=Depends(current_user), db: Session
         first = db.scalar(select(XPEvent).where(XPEvent.user_id == user.id, XPEvent.event_key == "review:" + item_id))
         if first and first.day < local_today(user):
             award(db, user, f"review_day:{item_id}:{local_today(user)}", "review_day")
-    db.commit()
     return {"due": entry.due, "interval": entry.interval}
 
 

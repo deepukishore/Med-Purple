@@ -74,7 +74,7 @@ export default function HomeSpecimenStage({ className = "", progress }) {
   };
   const target = part
     ? `/anatomy?layer=skeletal&structure=${encodeURIComponent(part.rawName)}`
-    : "/anatomy";
+    : "/anatomy?mode=atlas";
   const skullSelected = /maxilla|mandible|nasal bone/i.test(part?.rawName || "");
   const toggleExplode = () => {
     const next = !exploded;

@@ -935,6 +935,7 @@ function AnatomyAnimationPlayerView({ lesson }) {
 
       {reducedMotion && <p className={s.motionNote}>Reduced motion is on. The scene starts paused and camera transitions are shortened.</p>}
       <section className={s.lessonFooter}>
+          {lesson.id === "heart-anatomy" && <Link to="/anatomy?mode=spotters" className={s.quizLink}>Practise heart spotters <ArrowUpRight size={17}/></Link>}
         <div><span>KEEP LEARNING</span><h2>Ready to test what you saw?</h2><p>The quiz opens in the existing practice flow. Your 3D lesson progress is saved on this device.</p></div>
         <Link to={lesson.knowledgeCheck.href} className={s.quizLink}>{lesson.knowledgeCheck.label} <ArrowUpRight size={17} /></Link>
       </section>

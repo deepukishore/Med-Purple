@@ -10,6 +10,7 @@ from app.core.security import current_user
 from app.models import Question, Attempt, Bookmark, MCQCompletion, MCQExamSession
 from app.schemas.contracts import *
 from app.services.progress import attempts_for
+from app.services.confidence import BANK_FOLLOW_UP, bank_review, follow_up
 from app.services.xp import award, lock_rewards
 
 router = APIRouter(prefix="/mcqs", tags=["MCQ bank"])
@@ -28,9 +29,17 @@ def _exam_questions(db: Session, session: MCQExamSession):
     return [questions[question_id] for question_id in session.question_ids]
 
 
+def _exam_answer_id(session_id, question_id):
+    return str(uuid.uuid5(uuid.NAMESPACE_URL,f"exam:{session_id}:{question_id}"))
+
 def _exam_result(db: Session, session: MCQExamSession):
     questions = _exam_questions(db, session)
     answers = session.answers or {}
+    due_dates={}
+    if session.completed_at:
+        ids=[_exam_answer_id(session.id,q.id) for q in questions]
+        due_dates=dict(db.execute(select(Attempt.question_id,Attempt.review_due).where(
+            Attempt.user_id==session.user_id,Attempt.request_id.in_(ids))).all())
     return {
         "id": session.id,
         "status": "completed" if session.completed_at else "in_progress",
@@ -48,7 +57,11 @@ def _exam_result(db: Session, session: MCQExamSession):
                 "stem": question.stem,
                 "options": question.options,
                 "selected_index": answers.get(question.id),
+                "confidence": (session.confidences or {}).get(question.id),
                 **({
+                    "follow_up": BANK_FOLLOW_UP.get(question.id) or follow_up(question.options[answers[question.id]], question.options[question.correct_index])
+                    if (session.confidences or {}).get(question.id) == "sure" and answers[question.id] != question.correct_index else None,
+                    "review_due": due_dates.get(question.id),
                     "correct": answers.get(question.id) == question.correct_index,
                     "correct_index": question.correct_index,
                     "explanation": question.explanation,
@@ -123,6 +136,7 @@ def save_exam_answer(
     if data.selected_index >= len(question.options):
         raise HTTPException(422, "Choose an available answer option.")
     session.answers = {**(session.answers or {}), data.question_id: data.selected_index}
+    session.confidences = {**(session.confidences or {}), data.question_id: data.confidence}
     db.commit()
     return {"saved": True}
 
@@ -151,14 +165,18 @@ def complete_exam(session_id: str, user=Depends(current_user), db: Session = Dep
         for question in questions:
             if question.id not in answers:
                 continue
-            answer_id = str(uuid.uuid4())
+            answer_id = _exam_answer_id(session.id,question.id)
             correct = answers[question.id] == question.correct_index
+            confidence = (session.confidences or {}).get(question.id)
+            due=bank_review(db, user, question, correct, confidence) if confidence else None
             db.add(Attempt(
                 user_id=user.id,
                 question_id=question.id,
                 request_id=answer_id,
+                review_due=date.fromisoformat(due) if due else None,
                 selected_index=answers[question.id],
                 correct=correct,
+                confidence=confidence,
             ))
             award(db, user, "question:" + question.id, "question")
             if correct:
@@ -273,13 +291,18 @@ def answer(
     q = db.get(Question, question_id)
     if not q:
         raise HTTPException(404, "Question not found.")
+    lock_rewards(db, user)
     previous = db.scalar(
         select(Attempt).where(
             Attempt.user_id == user.id, Attempt.request_id == data.request_id
-        )
+        ).with_for_update()
     )
+    if data.retry_of:
+        parent = db.get(Attempt, data.retry_of)
+        if not parent or parent.user_id != user.id or parent.correct or parent.retry_of or parent.question_id != q.id:
+            raise HTTPException(404, "Original mistake unavailable.")
     if previous and (
-        previous.question_id != q.id or previous.selected_index != data.selected_index
+        previous.retry_of != data.retry_of or previous.question_id != q.id or previous.selected_index != data.selected_index or previous.confidence != data.confidence
     ):
         raise HTTPException(409, "This submission id was already used.")
     if not previous:
@@ -288,11 +311,16 @@ def answer(
             question_id=q.id,
             request_id=data.request_id,
             selected_index=data.selected_index,
+            confidence=data.confidence,
+            retry_of=data.retry_of,
             correct=data.selected_index == q.correct_index,
         )
         db.add(previous)
         try:
-            db.commit()
+            db.flush()
+            if data.confidence:
+                due = bank_review(db, user, q, previous.correct, data.confidence)
+                previous.review_due = date.fromisoformat(due) if due else None
         except IntegrityError:
             db.rollback()
             previous = db.scalar(
@@ -304,6 +332,7 @@ def answer(
                 not previous
                 or previous.question_id != q.id
                 or previous.selected_index != data.selected_index
+                or previous.confidence != data.confidence
             ):
                 raise HTTPException(409, "This submission id was already used.")
     award(db, user, "question:" + q.id, "question")
@@ -311,6 +340,10 @@ def answer(
         award(db, user, "correct:" + q.id, "correct_answer")
     db.commit()
     return AnswerOut(
+        review_due=previous.review_due,
+        confidence=previous.confidence,
+        follow_up=(BANK_FOLLOW_UP.get(q.id) or follow_up(q.options[previous.selected_index], q.options[q.correct_index]))
+                  if previous.confidence == "sure" and not previous.correct else None,
         correct=previous.correct,
         correct_index=q.correct_index,
         selected_index=previous.selected_index,

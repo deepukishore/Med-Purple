@@ -57,14 +57,15 @@ class CaptionSession(Session):
         return super().request(*args, **kwargs)
 
 
-def captions(url):
+def caption_parts(url):
     identifier = video_id(url)
     try:
         with CaptionSession() as session:
             available = list(YouTubeTranscriptApi(http_client=session).list(identifier))
             track = next((t for t in available if t.language_code.startswith("en")), None)
             selected = track or available[0]
-            return " ".join(segment.text for segment in selected.fetch())
+            return [(segment.text, {"seconds": int(segment.start)} if hasattr(segment, "start") else {})
+                    for segment in selected.fetch()]
     except Exception as exc:
         raise HTTPException(422, "Captions could not be retrieved. Paste the transcript or choose another video.") from exc
 
@@ -80,7 +81,7 @@ def word_text(stream):
                          for p in root.findall(".//w:p", ns))
 
 
-def file_text(material):
+def file_parts(material):
     try:
         data = base64.b64decode(material.file_data, validate=True)
         if len(data) > MAX_BYTES:
@@ -88,9 +89,9 @@ def file_text(material):
         stream = BytesIO(data)
         extension = Path(material.filename).suffix.lower()
         if extension == ".docx":
-            return word_text(stream)
+            return [(word_text(stream), {})], None
         if extension == ".txt":
-            return data.decode("utf-8-sig")
+            return [(data.decode("utf-8-sig"), {})], None
         if extension == ".pdf":
             doc = PdfReader(stream)
             if doc.is_encrypted:
@@ -99,13 +100,13 @@ def file_text(material):
                 raise HTTPException(413, "Upload a chapter of 150 pages or fewer.")
             pages = []
             length = 0
-            for page in doc.pages:
+            for number, page in enumerate(doc.pages, 1):
                 page_text = page.extract_text() or ""
                 length += len(page_text)
                 if length > MAX_TEXT:
                     raise HTTPException(413, "Choose a chapter under 60,000 characters.")
-                pages.append(page_text)
-            return "\n".join(pages)
+                pages.append((page_text, {"page": number}))
+            return pages, data
         raise HTTPException(415, "Choose a PDF, DOCX, or UTF-8 text file.")
     except HTTPException:
         raise
@@ -115,13 +116,51 @@ def file_text(material):
         raise HTTPException(422, "This document could not be parsed. Try pasting its text.") from exc
 
 
-def extract(material):
-    raw = captions(material.youtube_url) if material.youtube_url else (
-        file_text(material) if material.file_data else material.text
-    )
-    source = " ".join(raw.split())
+def import_source(material):
+    original = None
+    if material.youtube_url:
+        parts = caption_parts(material.youtube_url)
+    elif material.file_data:
+        parts, original = file_parts(material)
+    else:
+        parts = [(material.text, {})]
+    chunks, locations = [], []
+    offset = 0
+    for raw, location in parts:
+        chunk = " ".join(raw.split())
+        if chunk:
+            locations.append({"offset": offset, **location})
+            chunks.append(chunk)
+            offset += len(chunk) + 1
+    source = " ".join(chunks)
     if len(source) < 80:
         raise HTTPException(422, "Provide at least 80 characters of readable notes. Scanned pages need OCR first.")
     if len(source) > MAX_TEXT:
         raise HTTPException(413, "Choose a chapter under 60,000 characters.")
-    return source
+    return {"text": source, "locations": locations,
+            "video_id": video_id(material.youtube_url) if material.youtube_url else None}, original
+
+
+def extract(material):
+    return import_source(material)[0]["text"]
+
+
+def source_text(source):
+    return source if isinstance(source, str) else source["text"]
+
+
+def locate(source, quote):
+    text = source_text(source)
+    position = text.find(" ".join(quote.split()))
+    if position < 0 or not quote.strip():
+        return {}
+    if isinstance(source, dict):
+        for location in reversed(source["locations"]):
+            if location["offset"] <= position:
+                if "page" in location:
+                    return {"page": location["page"], "offset": position}
+                if "seconds" in location and source.get("video_id"):
+                    return {"url": f"https://www.youtube.com/watch?v={source['video_id']}&t={location['seconds']}s",
+                            "seconds": location["seconds"]}
+                break
+    return {"offset": position}

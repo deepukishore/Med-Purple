@@ -12,7 +12,17 @@ export default function AnatomyCanvas({
   modelId = "heart",
   autoRotate = false,
   resetOnLeave = true,
+  spotter = false,
+  onUnavailable,
+  plate = false,
+  initialView,
+  labels,
+  compare,
+  frameKey,
 }) {
+  const initial = useRef(initialView),
+    labelLayer = useRef(null),
+    dirty = useRef(0);
   const host = useRef(),
     engine = useRef(),
     selectCallback = useRef(onSelect);
@@ -22,7 +32,7 @@ export default function AnatomyCanvas({
     const el = host.current;
     let renderer, raf, model;
     setFailed(false);
-    if (isLowEndDevice()) {
+    if (isLowEndDevice() && !spotter && !plate) {
       setFailed(true);
       return undefined;
     }
@@ -31,8 +41,22 @@ export default function AnatomyCanvas({
         modelId === "heart"
           ? createHeartScene()
           : createReferenceScene(modelId);
+      if (plate) {
+        Object.assign(
+          model.targets,
+          initial.current || { x: -0.1, y: -0.42, zoom: 7.9 },
+        );
+        model.targets.still = true;
+        model.frame(0, true, 1);
+      }
       engine.current = model;
-      if (controlsRef) controlsRef.current = model;
+      if (controlsRef)
+        controlsRef.current = {
+          ...model,
+          wake: () => {
+            dirty.current = performance.now() + 850;
+          },
+        };
       renderer = new THREE.WebGLRenderer({
         antialias: true,
         alpha: true,
@@ -46,10 +70,11 @@ export default function AnatomyCanvas({
       el.appendChild(renderer.domElement);
     } catch {
       setFailed(true);
+      onUnavailable?.();
       renderer?.dispose();
       model?.dispose();
       engine.current = null;
-      if (controlsRef?.current === model) controlsRef.current = null;
+      if (controlsRef) controlsRef.current = null;
       return;
     }
     const resize = () => {
@@ -57,6 +82,7 @@ export default function AnatomyCanvas({
         h = el.clientHeight;
       renderer.setSize(w, h);
       model.resize(w, h);
+      dirty.current = performance.now() + 650;
     };
     const observer = new ResizeObserver(resize);
     observer.observe(el);
@@ -64,6 +90,7 @@ export default function AnatomyCanvas({
     let visible = true;
     const intersection = new IntersectionObserver((entries) => {
       visible = entries[0].isIntersecting;
+      if (visible) dirty.current = performance.now() + 850;
     });
     intersection.observe(el);
     const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
@@ -80,14 +107,45 @@ export default function AnatomyCanvas({
         ? Math.min((time - previousTime) / 1000, 0.05)
         : 0;
       previousTime = time;
+      if (plate && time > dirty.current && el.dataset.view) return;
       model.frame(time, reduced, delta);
       renderer.render(model.scene, model.camera);
+      if (plate) {
+        const view = model.view();
+        el.dataset.view = [view.x, view.y, view.zoom]
+          .map((n) => n.toFixed(3))
+          .join(",");
+        for (const group of labelLayer.current?.children || []) {
+          const [x, y] = model.anchor(group.dataset.id);
+          const w = el.clientWidth,
+            h = el.clientHeight,
+            left = group.dataset.side === "left",
+            end = left ? 12 : w - 12;
+          const ey = left ? h * 0.78 : h * 0.17;
+          group.children[0].setAttribute(
+            "points",
+            [
+              [x * w, y * h],
+              [left ? w * 0.24 : w * 0.76, ey],
+              [end, ey],
+            ]
+              .map((p) => p.join(","))
+              .join(" "),
+          );
+          group.children[1].setAttribute("cx", x * w);
+          group.children[1].setAttribute("cy", y * h);
+          group.children[2].setAttribute("x", end);
+          group.children[2].setAttribute("y", ey - 6);
+        }
+      }
     };
     raf = requestAnimationFrame(animate);
     const points = new Map();
     let start = null,
       lastDistance = 0;
     const down = (e) => {
+      model.interrupt?.();
+      dirty.current = performance.now() + 650;
       el.setPointerCapture(e.pointerId);
       points.set(e.pointerId, [e.clientX, e.clientY]);
       start = [e.clientX, e.clientY];
@@ -97,6 +155,7 @@ export default function AnatomyCanvas({
       }
     };
     const move = (e) => {
+      if (points.size) dirty.current = performance.now() + 650;
       const last = points.get(e.pointerId);
       if (compact && points.size > 1) {
         if (last) points.set(e.pointerId, [e.clientX, e.clientY]);
@@ -118,7 +177,7 @@ export default function AnatomyCanvas({
           );
           return;
         }
-        if (e.pointerType === "mouse" && !reduced) {
+        if (!plate && e.pointerType === "mouse" && !reduced) {
           const b = el.getBoundingClientRect();
           model.targets.y =
             ((e.clientX - b.left - b.width / 2) / b.width) * 0.4;
@@ -142,6 +201,7 @@ export default function AnatomyCanvas({
     };
     const up = (e) => {
       if (
+        e.type === "pointerup" &&
         start &&
         points.size === 1 &&
         Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 6
@@ -163,12 +223,14 @@ export default function AnatomyCanvas({
     const wheel = (e) => {
       if (compact) return;
       e.preventDefault();
+      dirty.current = performance.now() + 650;
       model.zoom(e.deltaY * 0.005);
     };
     const contextLost = (event) => {
       event.preventDefault();
       cancelAnimationFrame(raf);
       setFailed(true);
+      onUnavailable?.();
     };
     renderer.domElement.addEventListener(
       "webglcontextlost",
@@ -200,11 +262,15 @@ export default function AnatomyCanvas({
       model.dispose();
       renderer.domElement.remove();
       engine.current = null;
+      if (controlsRef) controlsRef.current = null;
     };
-  }, [compact, modelId, resetOnLeave]);
+  }, [compact, modelId, resetOnLeave, spotter, onUnavailable, plate]);
   useEffect(() => {
-    engine.current?.select(selected);
-  }, [selected, modelId]);
+    dirty.current = performance.now() + 850;
+    engine.current?.select(selected, compare, plate, !plate || !!frameKey);
+    if (frameKey && selected)
+      engine.current?.frameStructures?.(selected, compare);
+  }, [selected, compare, frameKey, modelId, plate]);
   useEffect(() => {
     engine.current?.explode(exploded);
   }, [exploded, modelId]);
@@ -220,10 +286,12 @@ export default function AnatomyCanvas({
       role={failed ? "img" : "application"}
       aria-label={
         failed
-          ? `Static ${modelId} anatomy view. Use the structure list to study.`
+          ? spotter
+            ? "3D heart model unavailable"
+            : `Static ${modelId} anatomy view. Use the structure list to study.`
           : compact
-          ? "Interactive schematic 3D heart preview. Drag to rotate, pinch to zoom, or focus this model and use arrow keys. Press R to reset."
-          : `Interactive ${modelId} model. Drag to rotate, pinch or scroll to zoom. Arrow keys rotate; plus and minus zoom; R resets.`
+            ? "Interactive schematic 3D heart preview. Drag to rotate, pinch to zoom, or focus this model and use arrow keys. Press R to reset."
+            : `Interactive ${modelId} model. Drag to rotate, pinch or scroll to zoom. Arrow keys rotate; plus and minus zoom; R resets.`
       }
       tabIndex={0}
       onKeyDown={(e) => {
@@ -240,26 +308,84 @@ export default function AnatomyCanvas({
         };
         if (actions[e.key]) {
           e.preventDefault();
+          dirty.current = performance.now() + 850;
           actions[e.key]();
         }
       }}
       style={{
         width: "100%",
         height: "100%",
-        minHeight: compact ? 160 : 340,
+        minHeight: plate ? 0 : compact ? 160 : 340,
         touchAction: compact ? "pan-y" : "none",
         cursor: "grab",
         position: "relative",
       }}
     >
-      {failed && (
+      {plate && (
+        <svg
+          ref={labelLayer}
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            pointerEvents: "none",
+            zIndex: 1,
+          }}
+        >
+          {labels?.map((l, i) => (
+            <g
+              key={l.id}
+              data-id={l.id}
+              data-side={i ? "left" : "right"}
+              fill={i ? "#964418" : "#422940"}
+            >
+              <polyline fill="none" stroke="currentColor" />
+              <circle r="3" />
+              <text
+                fontFamily="Georgia,serif"
+                fontSize="15"
+                textAnchor={i ? "start" : "end"}
+                paintOrder="stroke"
+                stroke="#f7f0e2"
+                strokeWidth="4"
+              >
+                {l.name}
+              </text>
+            </g>
+          ))}
+        </svg>
+      )}
+      {failed && spotter && !plate && (
+        <p>
+          3D rendering is unavailable on this device. You can still rehearse the
+          function prompts.
+        </p>
+      )}
+      {failed && !spotter && !plate && (
         <>
           <img
             src={`/anatomy-previews/${modelId === "heart" ? "heart-anatomy" : "body-systems"}.webp`}
             alt=""
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }}
+            style={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              objectFit: "contain",
+            }}
           />
-          <div style={{ position: "absolute", inset: 20, display: "grid", placeContent: "end center", textAlign: "center", pointerEvents: "none" }}>
+          <div
+            style={{
+              position: "absolute",
+              inset: 20,
+              display: "grid",
+              placeContent: "end center",
+              textAlign: "center",
+              pointerEvents: "none",
+            }}
+          >
             <strong>Static anatomy view.</strong>
             <p>Use the structure list to keep studying.</p>
           </div>

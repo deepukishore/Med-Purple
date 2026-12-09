@@ -13,6 +13,7 @@ class Output(BaseModel):
 
 
 class Card(Output):
+    transfer_question: str
     topic: str
     kind: Literal["recall", "comparison", "cause and effect", "spot the mistake"]
     question: str
@@ -83,6 +84,8 @@ Act as a tutor making a revision deck from lecture notes. Generate 5 to 12 disti
 multiple-choice questions, each with a concise answer and exactly three plausible,
 distinct incorrect answers. Reuse consistent short subtopic names across questions.
 Include comparisons, cause-and-effect scenarios and spot-the-mistake problems.
+For each card write a distinct transfer_question about the same concept in a new
+scenario. Its solution must follow from the card explanation and quoted evidence.
 Cover the key ideas and genuine exceptions in the material. The evidence for each
 card must be a short exact contiguous quotation from the source. Explain the reasoning.
 Then write a conversational podcast of 360 to 450 words divided into short alternating
@@ -96,7 +99,8 @@ Tutor and Student turns. Explain the same concepts tested by the cards in plain 
     for card in cards:
         choices = [card.answer, *card.distractors]
         if (len(choices) != 4 or len({c.casefold() for c in choices if c}) != 4
-                or not all((card.topic, card.question, card.explanation))
+                or not all((card.topic, card.question, card.explanation, card.transfer_question))
+                or card.transfer_question.casefold() == card.question.casefold()
                 or not quoted(card.evidence, source)):
             raise HTTPException(502, "A generated card failed its source or answer check. Try again.")
     words = sum(len(line.text.split()) for line in result.podcast)

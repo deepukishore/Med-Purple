@@ -7,11 +7,12 @@ from sqlalchemy import (
     Integer,
     Boolean,
     JSON,
+    LargeBinary,
     Text,
     ForeignKey,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.mysql import DATETIME
+from sqlalchemy.dialects.mysql import DATETIME, MEDIUMBLOB
 from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base
 
@@ -77,9 +78,13 @@ class Attempt(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     question_id: Mapped[str] = mapped_column(ForeignKey("questions.id"))
+    retry_of: Mapped[str | None] = mapped_column(String(36), index=True)
+    reason: Mapped[str | None] = mapped_column(String(80))
+    review_due: Mapped[date | None] = mapped_column(Date)
     request_id: Mapped[str] = mapped_column(String(36))
     selected_index: Mapped[int] = mapped_column(Integer)
     correct: Mapped[bool] = mapped_column(Boolean)
+    confidence: Mapped[str | None] = mapped_column(String(8))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True).with_variant(DATETIME(fsp=6), "mysql"), default=now, index=True
     )
@@ -103,6 +108,7 @@ class MCQExamSession(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     question_ids: Mapped[list] = mapped_column(JSON)
     answers: Mapped[dict] = mapped_column(JSON, default=dict)
+    confidences: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     pass_mark: Mapped[int] = mapped_column(Integer)
     duration_seconds: Mapped[int] = mapped_column(Integer)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -151,12 +157,50 @@ class ClipView(Base):
     day: Mapped[date] = mapped_column(Date, primary_key=True)
 
 
+class StudyDiagram(Base):
+    __tablename__ = "study_diagrams"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(100))
+    mime: Mapped[str] = mapped_column(String(24))
+    image: Mapped[bytes] = mapped_column(LargeBinary().with_variant(MEDIUMBLOB(), "mysql"))
+    masks: Mapped[list] = mapped_column(JSON)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+
+
+class StudySubmission(Base):
+    __tablename__ = "study_submissions"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    payload: Mapped[dict] = mapped_column(JSON)
+    result: Mapped[dict] = mapped_column(JSON)
+
+
+class ClinicalStation(Base):
+    __tablename__ = "clinical_stations"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    candidate: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    patient: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished: Mapped[bool] = mapped_column(Boolean, default=False)
+    feedback: Mapped[list | None] = mapped_column(JSON, nullable=True, default=None)
+
+
+class OfflinePack(Base):
+    __tablename__ = "offline_packs"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    items: Mapped[list] = mapped_column(JSON)
+    answers: Mapped[list | None] = mapped_column(JSON, nullable=True, default=None)
+
+
 class SavedItem(Base):
     __tablename__ = "saved_items"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     user_id: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
+    visual: Mapped[dict | None] = mapped_column(JSON)
     clip_id: Mapped[str | None] = mapped_column(ForeignKey("clips.id"), nullable=True)
     kind: Mapped[str] = mapped_column(String(20))
     title: Mapped[str] = mapped_column(Text)
@@ -171,11 +215,17 @@ class RecallDeck(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(150))
-    source: Mapped[str] = mapped_column(JSON)
+    source: Mapped[str | dict] = mapped_column(JSON)
     cards: Mapped[list] = mapped_column(JSON)
     podcast: Mapped[list] = mapped_column(JSON)
     progress: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class RecallPDF(Base):
+    __tablename__ = "recall_pdfs"
+    deck_id: Mapped[str] = mapped_column(ForeignKey("recall_decks.id", ondelete="CASCADE"), primary_key=True)
+    content: Mapped[bytes] = mapped_column(LargeBinary().with_variant(MEDIUMBLOB(), "mysql"))
 
 
 class RecallRound(Base):
@@ -293,6 +343,7 @@ class FeatureState(Base):
     user_id: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
+    syllabus: Mapped[list | None] = mapped_column(JSON)
     exam_track: Mapped[str] = mapped_column(String(30), default="NEET PG")
     mistake_notes: Mapped[dict] = mapped_column(JSON, default=dict)
     clinical_logs: Mapped[list] = mapped_column(JSON, default=list)

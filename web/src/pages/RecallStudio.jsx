@@ -8,6 +8,8 @@ import { createRequestId } from "../utils/requestId";
 import Button from "../components/Button";
 import { ErrorState, PageSkeleton } from "../components/States";
 import RecallDeck from "./RecallDeck";
+import TenMinutePreview from "../components/TenMinutePreview";
+import {SourceReader} from "../components/SourceCitation";
 import RecallRound, { Challenge } from "./RecallRound";
 import s from "./Studio.module.css";
 
@@ -82,7 +84,7 @@ function Library() {
       </header>
       <div className={s.two}>
         <form
-          className={s.panel + " " + s.form}
+          className={s.panel + " " + s.form + " " + s.importForm}
           onSubmit={create}
           onChange={() => {
             requestId.current = null;
@@ -176,7 +178,7 @@ function Library() {
                 {deck.title} <ArrowRight size={16} />
               </Button>
               <span className={s.muted}>
-                {deck.due.length} due · {deck.total} cards · {deck.mastery}%
+                {deck.scheduled} due · {deck.due.length-deck.scheduled} new · {deck.total} cards · {deck.mastery}%
                 mastered
               </span>
               <progress
@@ -214,7 +216,7 @@ export default function RecallStudio() {
           </Button>
         </div>
       )}
-      {round ? (
+      {params.has("source") ? <SourceReader key={params.toString()} params={params} /> : params.get("session") === "ten" ? <TenMinutePreview /> : round ? (
         <RecallRound key={round} id={round} />
       ) : challenge ? (
         <Challenge key={challenge} code={challenge} />

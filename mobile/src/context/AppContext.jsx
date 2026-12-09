@@ -42,13 +42,16 @@ export function AppProvider({ children }) {
     setLoading(true);
     setError("");
     try {
-      setUser(await api.bootstrap());
+      const account=await api.bootstrap();
+      await SecureStore.setItemAsync("mp_offline_owner",account.id);
+      setUser(account);
     } catch (e) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
   }, []);
+  useEffect(()=>{if(user?.id)SecureStore.setItemAsync("mp_offline_owner",user.id).catch(()=>{});},[user?.id]);
   useEffect(() => {
     initialize();
   }, [initialize]);

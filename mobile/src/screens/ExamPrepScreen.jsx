@@ -62,11 +62,9 @@ export default function ExamPrepScreen({ navigation }) {
   const [track, setTrack] = useState("NEET PG"),
     [year, setYear] = useState("All years"),
     [subject, setSubject] = useState("All subjects"),
-    [revealed, setRevealed] = useState(-1),
-    [notes, setNotes] = useState({});
+    [revealed, setRevealed] = useState(-1);
   useEffect(() => {
     if (tracks[feature.data?.exam_track]) setTrack(feature.data.exam_track);
-    if (feature.data?.mistake_notes) setNotes(feature.data.mistake_notes);
   }, [feature.data]);
   async function chooseTrack(value) {
     setTrack(value);
@@ -74,15 +72,6 @@ export default function ExamPrepScreen({ navigation }) {
       await api.patch("/features", { exam_track: value });
     } catch {
       /* keep local choice available */
-    }
-  }
-  async function updateNote(key, value) {
-    const next = { ...notes, [key]: value };
-    setNotes(next);
-    try {
-      await api.patch("/features", { mistake_notes: next });
-    } catch {
-      /* draft remains visible */
     }
   }
   const current = tracks[track],
@@ -112,7 +101,7 @@ export default function ExamPrepScreen({ navigation }) {
         <Button
           title="Open mistake notebook"
           variant="accent"
-          onPress={() => navigation.navigate("MCQs", { mode: "mistakes" })}
+          onPress={() => navigation.navigate("Notebook")}
         />
       </View>
       <View style={s.card}>
@@ -219,22 +208,11 @@ export default function ExamPrepScreen({ navigation }) {
       </View>
       <View style={s.card}>
         <Text style={s.heading}>Mistake notebook</Text>
-        <Text style={s.small}>Keep a short cue for your next revision.</Text>
-        {weakAreas.slice(0, 3).map(([title], index) => (
-          <View key={title} style={{ gap: 5, marginTop: 9 }}>
-            <Text style={s.label}>{title}</Text>
-            <TextInput
-              style={s.input}
-              placeholder="What will you remember next time?"
-              value={notes[index] || ""}
-              onChangeText={(value) => updateNote(index, value)}
-            />
-          </View>
-        ))}
+        <Text style={s.small}>Review your saved answers and retry missed concepts.</Text>
         <Button
           title="Review missed questions"
           variant="secondary"
-          onPress={() => navigation.navigate("MCQs", { mode: "mistakes" })}
+          onPress={() => navigation.navigate("Notebook")}
         />
       </View>
       <View style={s.card}>

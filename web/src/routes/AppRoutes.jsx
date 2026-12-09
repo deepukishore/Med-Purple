@@ -7,9 +7,11 @@ import SmoothScroll from "../components/SmoothScroll";
 import policies from "../../../shared/legal.json";
 const Home = lazy(() => import("../pages/Home")),
   Learn = lazy(() => import("../pages/Learn")),
+  Notebook = lazy(() => import("../pages/Notebook")),
   MCQs = lazy(() => import("../pages/MCQs")),
   MedBytes = lazy(() => import("../pages/MedBytes")),
   ExamPrep = lazy(() => import("../pages/ExamPrep")),
+  PairedStation = lazy(() => import("../pages/PairedStation")),
   Clinical = lazy(() => import("../pages/Clinical")),
   StudyHub = lazy(() => import("../pages/StudyHub")),
   RecallStudio = lazy(() => import("../pages/RecallStudio")),
@@ -101,9 +103,11 @@ export default function AppRoutes() {
           <Route element={<AppShell />}>
             <Route index element={<Home />} />
             <Route path="learn" element={<Learn />} />
+            <Route path="notebook" element={<Notebook />} />
             <Route path="mcqs" element={<MCQs />} />
             <Route path="medbytes" element={<MedBytes />} />
             <Route path="exam-prep" element={<ExamPrep />} />
+            <Route path="clinical/pair" element={<PairedStation/>} />
             <Route path="clinical" element={<Clinical />} />
             <Route path="study-tools" element={<StudyHub />} />
             <Route path="recall" element={<RecallStudio />} />

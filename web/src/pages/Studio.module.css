@@ -118,6 +118,11 @@
   display: grid;
   gap: 7px;
 }
+.form.importForm,
+.form.importForm:hover {
+  transform: none;
+  transform-style: flat;
+}
 .form textarea {
   min-height: 140px;
   resize: vertical;
@@ -1394,3 +1399,5 @@
   font-size: 13px;
   margin-bottom: 12px;
 }
+
+.sequence{display:flex;flex-wrap:wrap;gap:8px 18px;padding:14px 20px;list-style-position:inside;background:#faf5ea;border-block:1px solid #c8baae}.sequence li[aria-current=step]{font-weight:800}

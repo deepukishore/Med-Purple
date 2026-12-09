@@ -1,4 +1,8 @@
 import { useRef, useState } from "react";
+import {useSearchParams} from "react-router-dom";
+import DiagramSpotters from "../components/DiagramSpotters";
+import HomeSpecimenStage from "../components/HomeSpecimenStage";
+import HeartSpotters from "../components/HeartSpotters";
 import { referenceModels } from "@med-purple/anatomy";
 import {
   Plus,
@@ -23,10 +27,14 @@ export default function Anatomy() {
     "Human Body Atlas",
     "Explore layered 3D human anatomy, named structures, organ studies, and tissue teaching diagrams.",
   );
-  const [tab, setTab] = useState("atlas");
+  const [params,setParams] = useSearchParams();
+  const tab = params.get("mode") || (params.has("layer") || params.has("structure") ? "atlas" : "spotters");
+  const setTab = mode => setParams(previous => {const next=new URLSearchParams(previous);next.set("mode",mode);return next;});
   return (
     <>
       <div className={s.studyModePicker} role="group" aria-label="Anatomy study mode">
+        <button aria-pressed={tab === "spotters"} onClick={()=>setTab("spotters")}>Heart spotters</button>
+        <button aria-pressed={tab==="diagrams"} onClick={()=>setTab("diagrams")}>Image spotters</button>
         <button aria-pressed={tab === "atlas"} onClick={() => setTab("atlas")}>
           Human body atlas
         </button>
@@ -42,9 +50,10 @@ export default function Anatomy() {
         >
           Tissues & histology
         </button>
+        <button aria-pressed={tab==="collection"} onClick={()=>setTab("collection")}>Bone collection</button>
         <Button small variant="secondary" to="/anatomy-videos">Guided 3D lessons</Button>
       </div>
-      {tab === "atlas" ? (
+      {tab==="collection" ? <HomeSpecimenStage/> : tab === "diagrams" ? <DiagramSpotters/> : tab === "spotters" ? <HeartSpotters /> : tab === "atlas" ? (
         <BodyAtlas />
       ) : tab === "tissues" ? (
         <TissueStudies />

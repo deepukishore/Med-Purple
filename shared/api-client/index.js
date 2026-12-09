@@ -35,6 +35,7 @@ export function createApi({ baseUrl, storage, native = false }) {
     } finally {
       clearTimeout(deadline);
     }
+    if (response.ok && options.responseType === "blob") return response.blob();
     const data =
       response.status === 204 ? null : await response.json().catch(() => null);
     if (!response.ok)
@@ -138,6 +139,7 @@ export function createApi({ baseUrl, storage, native = false }) {
       await storage?.remove?.();
     },
     get: (path) => request(path),
+    blob: (path) => request(path, { responseType: "blob" }),
     post: (path, data, { timeoutMs } = {}) =>
       request(path, { method: "POST", body: JSON.stringify(data ?? {}), timeoutMs }),
     patch: (path, data) =>

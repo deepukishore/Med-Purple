@@ -95,11 +95,16 @@ class QuestionPage(BaseModel):
 
 
 class AnswerIn(BaseModel):
+    retry_of: str | None = Field(default=None, max_length=36)
+    confidence: Literal["sure", "guessed"] | None = None
     selected_index: int = Field(ge=0, le=3)
     request_id: str = Field(pattern=r"^[a-fA-F0-9-]{36}$")
 
 
 class AnswerOut(BaseModel):
+    review_due: date | None = None
+    confidence: Literal["sure", "guessed"] | None = None
+    follow_up: str | None = None
     correct: bool
     correct_index: int
     selected_index: int
@@ -131,6 +136,7 @@ class MCQExamStartIn(BaseModel):
 
 
 class MCQExamAnswerIn(BaseModel):
+    confidence: Literal["sure", "guessed"] | None = None
     question_id: str = Field(min_length=1, max_length=40)
     selected_index: int = Field(ge=0, le=3)
 
@@ -180,6 +186,7 @@ class SaveIn(BaseModel):
 
 
 class SavedOut(BaseModel):
+    visual: dict | None = None
     model_config = ConfigDict(from_attributes=True)
     id: str
     kind: str

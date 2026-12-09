@@ -10,6 +10,7 @@ import useData from "../hooks/useData";
 import { api } from "../context/AppContext";
 import { createRequestId } from "../utils/requestId";
 import Button from "./Button";
+import AnswerConfidence, {ConfidenceFeedback} from "./AnswerConfidence";
 import StudyBuddy from "./StudyBuddy";
 import s from "./QuickRecall.module.css";
 
@@ -57,6 +58,7 @@ export default function QuickRecall({ onCompleted, tone = "focused" }) {
 
 function RecallQuestion({ question: q, tone, onCompleted, onNext }) {
   const [selected, setSelected] = useState(null),
+    [confidence,setConfidence] = useState(null),
     [result, setResult] = useState(null),
     [pending, setPending] = useState(false),
     [error, setError] = useState("");
@@ -74,6 +76,7 @@ function RecallQuestion({ question: q, tone, onCompleted, onNext }) {
       const answer = await api.post(`/mcqs/${q.id}/answer`, {
         selected_index: selected,
         request_id: id.current,
+        confidence,
       });
       setResult(answer);
       onCompleted?.();
@@ -144,6 +147,7 @@ function RecallQuestion({ question: q, tone, onCompleted, onNext }) {
           </a>
         </div>
       )}
+      {result ? <ConfidenceFeedback result={result} /> : <AnswerConfidence value={confidence} onChange={setConfidence} disabled={pending || attempted.current} />}
       <footer className={s.footer}>
         <p>
           {result

@@ -1,6 +1,11 @@
-import { useEffect, useState } from "react";
+import { ReviewDiagram } from "../components/DiagramSpotters";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Button from "../components/Button";
+import AnswerConfidence, {
+  ConfidenceFeedback,
+} from "../components/AnswerConfidence";
+import SourceCitation from "../components/SourceCitation";
 import { ErrorState, PageSkeleton } from "../components/States";
 import { api } from "../context/AppContext";
 import useData from "../hooks/useData";
@@ -83,24 +88,35 @@ export default function RecallRound({ id }) {
   const session = useData("/recall/rounds/" + id);
   const [latest, setLatest] = useState(null);
   const [feedback, setFeedback] = useState(null);
+  const [selected, setSelected] = useState(null),
+    [confidence, setConfidence] = useState(null);
+  const [response, setResponse] = useState(""),
+    [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
   const [now, setNow] = useState(Date.now);
+  const [answered, setAnswered] = useState(null);
+  const prompt = useRef(null);
   const game = latest || session.data;
   useEffect(() => {
     if (!game?.deadline || game.done) return;
     const timer = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(timer);
   }, [game?.deadline, game?.done]);
-  async function choose(choice) {
+  async function submit(payload) {
     setBusy(true);
     setFailure("");
     try {
       const next = await api.post("/recall/rounds/" + id + "/answer", {
         position: game.position,
-        choice,
+        ...payload,
       });
+      setAnswered(game.current);
       setLatest(next);
+
+      setConfidence(null);
+      setResponse("");
+      setRevealed(false);
       setFeedback(next.position > game.position ? next.last : null);
     } catch (e) {
       setFailure(e.message);
@@ -116,6 +132,13 @@ export default function RecallRound({ id }) {
     : null;
   const over = game.done || seconds === 0;
   const result = feedback || (over ? game.last : null);
+  const current = feedback ? answered : game.current;
+  function advance() {
+    setSelected(null);
+    setFeedback(null);
+    setAnswered(null);
+    requestAnimationFrame(() => prompt.current?.focus({ preventScroll: true }));
+  }
   return (
     <>
       <header className={s.head}>
@@ -128,6 +151,7 @@ export default function RecallRound({ id }) {
                 challenge: "Class challenge",
                 commute: "Commute quiz",
                 cram: "Exam tomorrow",
+                ten: "Mixed practice",
               }[game.mode]
             }
           </p>
@@ -139,6 +163,19 @@ export default function RecallRound({ id }) {
           </span>
         )}
       </header>
+      {game.sequence && (
+        <ol className={s.sequence} aria-label="Session activities">
+          {game.sequence.map((item, i) => (
+            <li
+              key={i}
+              aria-current={i === game.position && !over ? "step" : undefined}
+            >
+              {item.result ? "✓ " : ""}
+              {item.label}
+            </li>
+          ))}
+        </ol>
+      )}
       <section className={s.review}>
         {failure && (
           <p role="alert" className={s.error}>
@@ -153,41 +190,151 @@ export default function RecallRound({ id }) {
                 : "Round complete"}
             </h2>
             <p>
-              {game.score} correct · {game.position} of {game.total} answered ·{" "}
-              {game.xp} completion XP
+              {game.score}{" "}
+              {game.mode === "ten" ? "correct or recalled" : "correct"} ·{" "}
+              {game.position} of {game.total} completed · {game.xp} completion
+              XP
             </p>
+          </>
+        )}
+        {(!over || feedback) && current && (
+          <>
+            <span className={s.muted}>
+              {game.mode === "ten" ? "Activity" : "Question"}{" "}
+              {game.position + (feedback ? 0 : 1)} of {game.total} ·{" "}
+              {current.topic} · {current.kind}
+            </span>
+            <h2 tabIndex={-1} ref={prompt}>
+              {current.question}
+            </h2>
+            {current.visual && (
+              <ReviewDiagram
+                visual={current.visual}
+                reveal={revealed || !!feedback}
+              />
+            )}
+            {["flashcard", "viva"].includes(current.activity) ? (
+              feedback ? null : (
+                <div className={s.form}>
+                  {current.activity === "viva" && (
+                    <label>
+                      Explain the concept in your own words
+                      <textarea
+                        value={response}
+                        maxLength={2500}
+                        disabled={revealed}
+                        onChange={(e) => setResponse(e.target.value)}
+                      />
+                    </label>
+                  )}
+                  {!revealed ? (
+                    <Button
+                      disabled={current.activity === "viva" && !response.trim()}
+                      onClick={() => setRevealed(true)}
+                    >
+                      Reveal reference answer
+                    </Button>
+                  ) : (
+                    <>
+                      <p className={s.answer}>{current.reference}</p>
+                      <div className={s.row}>
+                        <Button
+                          disabled={busy || !!feedback}
+                          onClick={() =>
+                            submit({ rating: "again", explanation: response })
+                          }
+                        >
+                          Need more practice
+                        </Button>
+                        <Button
+                          disabled={busy || !!feedback}
+                          onClick={() =>
+                            submit({ rating: "good", explanation: response })
+                          }
+                        >
+                          Recalled it
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )
+            ) : (
+              <div className={s.stack}>
+                {current.choices.map((option, i) => (
+                  <Button
+                    variant={selected === i ? "primary" : "secondary"}
+                    aria-pressed={selected === i}
+                    key={i}
+                    disabled={busy || !!feedback}
+                    onClick={() =>
+                      game.mode === "challenge"
+                        ? submit({ choice: i })
+                        : setSelected(i)
+                    }
+                  >
+                    {option}
+                  </Button>
+                ))}
+                {game.mode !== "challenge" && !feedback && (
+                  <>
+                    <AnswerConfidence
+                      value={confidence}
+                      onChange={setConfidence}
+                      disabled={busy || !!feedback}
+                    />
+                    <Button
+                      disabled={busy || selected === null}
+                      onClick={() => submit({ choice: selected, confidence })}
+                    >
+                      Check answer
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
           </>
         )}
         {result && (
           <div className={s.stack} role="status">
-            <strong>{result.correct ? "Correct" : "Review this answer"}</strong>
+            <strong>
+              {result.self_rated
+                ? "Review saved"
+                : result.correct
+                  ? "Correct"
+                  : "Review this answer"}
+            </strong>
             <div className={s.answer}>{result.answer}</div>
             <p>{result.explanation}</p>
-            {!over && (
-              <Button onClick={() => setFeedback(null)}>Next question</Button>
+            <ConfidenceFeedback key={game.position} result={result} />
+            {result.citation && (
+              <SourceCitation key={game.position} {...result.citation} />
             )}
+            {!over && <Button onClick={advance}>Next question</Button>}
           </div>
         )}
-        {!over && !feedback && (
-          <>
-            <span className={s.muted}>
-              Question {game.position + 1} of {game.total} ·{" "}
-              {game.current.topic} · {game.current.kind}
-            </span>
-            <h2>{game.current.question}</h2>
-            <div className={s.stack}>
-              {game.current.choices.map((option, i) => (
-                <Button
-                  variant="secondary"
-                  key={i}
-                  disabled={busy}
-                  onClick={() => choose(i)}
-                >
-                  {option}
-                </Button>
+        {over && game.sequence && (
+          <div className={s.stack}>
+            <h3>Needs another look</h3>
+            {game.sequence
+              .filter((i) => i.result && !i.result.correct)
+              .map((i, n) => (
+                <details key={n}>
+                  <summary>{i.question}</summary>
+                  <p>{i.result.answer}</p>
+                  {i.result.selected && (
+                    <p>Your choice · {i.result.selected}</p>
+                  )}
+                  {i.result.response && (
+                    <p>Your response · {i.result.response}</p>
+                  )}
+                  <p>{i.result.explanation}</p>
+                </details>
               ))}
-            </div>
-          </>
+            {!game.sequence.some((i) => i.result && !i.result.correct) && (
+              <p>No misses among your completed activities.</p>
+            )}
+          </div>
         )}
         {over && <Button to="/recall">Return to decks</Button>}
       </section>

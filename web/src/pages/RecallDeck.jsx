@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../context/AppContext";
 import useData from "../hooks/useData";
 import Button from "../components/Button";
+import SourceCitation from "../components/SourceCitation";
 import { ErrorState, PageSkeleton } from "../components/States";
 import s from "./Studio.module.css";
 
@@ -145,6 +146,7 @@ export default function RecallDeck({ id }) {
       ? updates[index]
       : serverState;
   const dialogue = state.dialogue || [];
+  const flagged = Object.entries(deck.progress).filter(([, progress]) => progress.flag);
   async function act(work) {
     setBusy(true);
     setFailure("");
@@ -202,7 +204,7 @@ export default function RecallDeck({ id }) {
         <div>
           <h1>{deck.title}</h1>
           <p>
-            {deck.total} cards · {deck.due.length} due · {deck.mastery}%
+            {deck.total} cards · {deck.scheduled} due · {deck.due.length-deck.scheduled} new · {deck.mastery}%
             mastered
           </p>
         </div>
@@ -231,7 +233,7 @@ export default function RecallDeck({ id }) {
             [
               "Spaced recall",
               "Recall each answer, then rate how hard it was.",
-              deck.due.length ? "Review due cards" : "All caught up",
+              deck.due.length ? (deck.scheduled?"Review cards":"Study starter cards") : "All caught up",
               () => switchMode("review"),
               !deck.due.length,
             ],
@@ -292,6 +294,17 @@ export default function RecallDeck({ id }) {
           startQuiz={() => round("commute")}
         />
       )}
+      {!mode && flagged.length > 0 && (
+        <details className={s.panel}>
+          <summary>Flagged questions ({flagged.length})</summary>
+          {flagged.map(([key, progress]) => <article key={key} className={s.stack}>
+            <h3>{deck.cards[key].question}</h3>
+            <p><strong>{progress.flag.reason}</strong> {progress.flag.note}</p>
+            <SourceCitation deck={id} index={Number(key)} quote={deck.cards[key].evidence}
+              location={deck.cards[key].location} flag={progress.flag} onSaved={data.reload} />
+          </article>)}
+        </details>
+      )}
       {mode === "review" && (
         <section className={s.review}>
           {notice && <p role="status">{notice}</p>}
@@ -305,6 +318,7 @@ export default function RecallDeck({ id }) {
                 <>
                   <strong className={s.answer}>{card.answer}</strong>
                   <p>{card.explanation}</p>
+                  <SourceCitation key={index} deck={id} index={index} quote={card.evidence} location={card.location} flag={state.flag} onSaved={data.reload} />
                   <div className={s.row}>
                     {["again", "hard", "good", "easy"].map((rating) => (
                       <Button
@@ -349,7 +363,7 @@ export default function RecallDeck({ id }) {
           </label>
           <details key={index}>
             <summary>Read the source passage</summary>
-            <blockquote>{card.evidence}</blockquote>
+            <SourceCitation deck={id} index={index} quote={card.evidence} location={card.location} flag={state.flag} onSaved={data.reload} />
           </details>
           <h2>{card.question}</h2>
           {dialogue.map(({ reply: previous, grade }, i) => (
@@ -370,7 +384,7 @@ export default function RecallDeck({ id }) {
                   </ul>
                 </div>
               )}
-              <blockquote>{grade.evidence}</blockquote>
+              <SourceCitation deck={id} index={index} quote={grade.evidence} location={grade.location} allowFlag={false} />
               <strong>
                 {grade.understood ? "Concept understood" : grade.follow_up}
               </strong>

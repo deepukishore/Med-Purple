@@ -10,12 +10,8 @@ import Button from "../components/Button";
 import Chips from "../components/Chips";
 import QuestionCard from "../components/QuestionCard";
 import { Skeleton, ErrorState, EmptyState } from "../components/States";
-// Unique submission identifiers support safe retries without double-counting.
-const uuid = () =>
-  "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-    const n = Math.floor(Math.random() * 16);
-    return (c === "x" ? n : (n & 3) | 8).toString(16);
-  });
+import {requestId as uuid} from "../requestId";
+import {RetryMistakes} from "./NotebookScreen";
 export default function MCQScreen({ navigation, route }) {
   const [subject, setSubject] = useState(route.params?.subject || ""),
     [topic, setTopic] = useState(route.params?.topic || ""),
@@ -32,6 +28,7 @@ export default function MCQScreen({ navigation, route }) {
     [items, setItems] = useState([]),
     [index, setIndex] = useState(0),
     [selected, setSelected] = useState(null),
+    [confidence,setConfidence]=useState(null),
     [result, setResult] = useState(null),
     [examMode, setExamMode] = useState(false),
     [examSession, setExamSession] = useState(null),
@@ -117,6 +114,7 @@ export default function MCQScreen({ navigation, route }) {
     setItems(questions);
     setIndex(0);
     setSelected(null);
+    setConfidence(null);
     setResult(null);
     setAnswers([]);
     setFinished(false);
@@ -135,7 +133,7 @@ export default function MCQScreen({ navigation, route }) {
     setPending(true);
     try {
       const r = await api.post(`/mcqs/${q.id}/answer`, {
-        selected_index: selected,
+        selected_index: selected, confidence,
         request_id: id.current,
       });
       setResult(r);
@@ -200,6 +198,7 @@ export default function MCQScreen({ navigation, route }) {
     }
     setIndex((x) => x + 1);
     setSelected(null);
+    setConfidence(null);
     setResult(null);
     id.current = uuid();
   }
@@ -560,6 +559,7 @@ export default function MCQScreen({ navigation, route }) {
         />
       ) : finished ? (
         <>
+          <RetryMistakes navigation={navigation}/>
           <View style={[s.card, { alignItems: "center", paddingVertical: 35 }]}>
             <Ionicons
               name="trophy-outline"
@@ -671,7 +671,7 @@ export default function MCQScreen({ navigation, route }) {
                 ]}
               />
             </View>
-            <QuestionCard
+            <QuestionCard confidence={confidence} onConfidence={v=>{setConfidence(v);id.current=uuid();}}
               q={q}
               tone={copyTone}
               index={index}

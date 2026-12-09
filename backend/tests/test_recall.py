@@ -33,6 +33,7 @@ def test_ingestion(monkeypatch):
         doc.writestr("word/document.xml", f'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>{SOURCE}</w:t></w:r></w:p></w:body></w:document>')
     assert extract_file("notes.docx", stream.getvalue()) == SOURCE
     writer = PdfWriter()
+    writer.add_blank_page(width=600, height=800)
     page = writer.add_blank_page(width=600, height=800)
     font = DictionaryObject({NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
                              NameObject("/BaseFont"): NameObject("/Helvetica")})
@@ -43,9 +44,16 @@ def test_ingestion(monkeypatch):
     stream = BytesIO()
     writer.write(stream)
     assert extract_file("notes.pdf", stream.getvalue()) == SOURCE
-    track = SimpleNamespace(language_code="en", fetch=lambda: [SimpleNamespace(text=SOURCE)])
+    material = recall_source.Material(title="PDF", filename="notes.pdf", file_data=base64.b64encode(stream.getvalue()).decode())
+    source, original = recall_source.import_source(material)
+    assert original == stream.getvalue()
+    assert recall_source.locate(source, SOURCE[:18]) == {"page":2, "offset":0}
+    track = SimpleNamespace(language_code="en", fetch=lambda: [SimpleNamespace(text="Introduction.", start=0),
+                                                               SimpleNamespace(text=SOURCE, start=24.8)])
     monkeypatch.setattr(recall_source.YouTubeTranscriptApi, "list", lambda self, identifier: [track])
-    assert recall_source.extract(recall_source.Material(title="Lecture", youtube_url="https://youtu.be/abcdefghijk")) == SOURCE
+    source, _ = recall_source.import_source(recall_source.Material(title="Lecture", youtube_url="https://youtu.be/abcdefghijk"))
+    assert source["text"] == "Introduction. " + SOURCE
+    assert recall_source.locate(source, SOURCE[:18])["url"].endswith("v=abcdefghijk&t=24s")
     with pytest.raises(HTTPException):
         recall_source.video_id("https://example.com/watch?v=abcdefghijk")
     with pytest.raises(HTTPException):
@@ -54,7 +62,7 @@ def test_ingestion(monkeypatch):
 
 def test_generate_and_follow_up(authenticated, monkeypatch):
     client, headers, _ = authenticated
-    cards = [dict(topic="Spacing", kind=k, question=f"Study question {i}?", answer="Practice",
+    cards = [dict(topic="Spacing", kind=k, question=f"Study question {i}?", transfer_question=f"Apply concept {i} after a delay?", answer="Practice",
                   distractors=["Wait", "Skip", "Guess"], explanation="Review after a delay.", evidence=SOURCE[:30])
              for i, k in enumerate(["recall", "comparison", "cause and effect", "spot the mistake", "recall"])]
     podcast = [dict(speaker=s, text="Practice after a delay. " * 45) for s in ["Tutor", "Student"]]

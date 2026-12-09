@@ -16,6 +16,11 @@ from app.services.seed import seed_content
 from app.api import (
     auth,
     dashboard,
+    offline,
+    syllabus,
+    stations,
+    spotters,
+    notebook,
     mcqs,
     medbytes,
     anatomy,
@@ -120,6 +125,11 @@ async def protect(request: Request, call_next):
 for module in (
     auth,
     dashboard,
+    offline,
+    syllabus,
+    stations,
+    spotters,
+    notebook,
     mcqs,
     medbytes,
     anatomy,

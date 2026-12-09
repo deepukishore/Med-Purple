@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import current_user
+from app.services.xp import lock_rewards
 from app.models import FeatureState
 
 router = APIRouter(prefix="/features", tags=["Learning features"])
@@ -36,6 +37,9 @@ class FeatureOut(BaseModel):
 
 def get_or_create(user, db: Session):
     state = db.get(FeatureState, user.id)
+    if not state:
+        lock_rewards(db,user)
+        state=db.get(FeatureState,user.id,with_for_update=True)
     if not state:
         state = FeatureState(user_id=user.id)
         db.add(state)

@@ -1,9 +1,9 @@
 import random
 from datetime import datetime, timedelta, timezone
 from typing import Literal
-from uuid import NAMESPACE_URL, uuid5
+from uuid import NAMESPACE_URL, UUID, uuid5
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, defer
@@ -11,11 +11,14 @@ from sqlalchemy.orm import Session, defer
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import current_user
-from app.models import Question, RecallDeck, RecallRound, User, XPEvent, uid
+from app.models import Attempt, Question, RecallDeck, RecallPDF, RecallRound, User, XPEvent, uid
 from app.services import recall_ai
+from app.api.collections import save_review
+from app.services.confidence import foundation_deck, follow_up, quiz_state
+from app.services.short_session import session_plan
 from app.services.progress import attempts_for, local_today, streak_for
 from app.services.recall_schedule import mastered, schedule, weak_cards
-from app.services.recall_source import Material, extract
+from app.services.recall_source import Material, import_source, locate, source_text
 from app.services.xp import award, lock_rewards
 
 router = APIRouter(prefix="/recall", tags=["Recall studio"])
@@ -36,6 +39,7 @@ def owned(db, user, identifier, lock=False):
 def summary(deck, today):
     due = [i for i in range(len(deck.cards)) if deck.progress.get(str(i), {}).get("due", "") <= today]
     return dict(id=deck.id, title=deck.title, total=len(deck.cards), due=due,
+                scheduled=sum(bool(deck.progress.get(str(i), {}).get("due")) for i in due),
                 mastery=round(100 * sum(mastered(s) for s in deck.progress.values()) / len(deck.cards)),
                 weak_count=len(weak_cards(deck)))
 
@@ -60,20 +64,24 @@ def create(material: Material, user=Student, db: Session = Db):
     if not settings.openai_api_key:
         raise HTTPException(503, "Configure OPENAI_API_KEY to generate decks from your material.")
     db.commit()  # Release the connection during transcript retrieval and generation.
-    source = extract(material)
-    content = recall_ai.generate(source)
+    source, pdf = import_source(material)
+    content = recall_ai.generate(source["text"])
+    for card in content["cards"]:
+        card["location"] = locate(source, card["evidence"])
     lock_rewards(db, user)
     if db.get(RecallDeck, identifier):
         return {"id": identifier}
     deck = RecallDeck(id=identifier, user_id=owner, title=material.title.strip(), source=source, **content)
     db.add(deck)
+    if pdf is not None:
+        db.flush()
+        db.add(RecallPDF(deck_id=identifier, content=pdf))
     db.commit()
     return {"id": deck.id}
 
 
 @router.post("/sample", status_code=201)
 def sample(user=Student, db: Session = Db):
-    title = "Foundation library sampler"
     lock_rewards(db, user)
     identifier = str(uuid5(NAMESPACE_URL, "recall-sampler:" + user.id))
     if db.get(RecallDeck, identifier):
@@ -81,14 +89,7 @@ def sample(user=Student, db: Session = Db):
     questions = db.scalars(select(Question).order_by(Question.id).limit(5)).all()
     if len(questions) != 5:
         raise HTTPException(404, "The foundation library needs five questions for a sampler.")
-    cards, dialogue = [], []
-    for q in questions:
-        cards.append(dict(topic=q.topic, kind="recall", question=q.stem, answer=q.options[q.correct_index],
-                          distractors=[a for i, a in enumerate(q.options) if i != q.correct_index],
-                          explanation=q.explanation, evidence=q.explanation))
-        dialogue.extend([dict(speaker="Student", text=q.stem), dict(speaker="Tutor", text=q.explanation)])
-    deck = RecallDeck(id=identifier, user_id=user.id, title=title, source=" ".join(q.explanation for q in questions),
-                      cards=cards, podcast=dialogue)
+    deck = foundation_deck(user, questions, sampler=True)
     db.add(deck)
     db.commit()
     return {"id": deck.id}
@@ -99,6 +100,41 @@ def detail(deck_id: str, user=Student, db: Session = Db):
     deck = owned(db, user, deck_id)
     return {**summary(deck, local_today(user).isoformat()), "cards": deck.cards, "progress": deck.progress,
             "podcast": deck.podcast, "ai_enabled": bool(settings.openai_api_key)}
+
+
+@router.get("/decks/{deck_id}/source")
+def read_source(deck_id: str, index: int, user=Student, db: Session = Db):
+    deck = owned(db, user, deck_id)
+    if not 0 <= index < len(deck.cards):
+        raise HTTPException(404, "Question not found.")
+    return dict(title=deck.title, text=source_text(deck.source), quote=deck.cards[index]["evidence"])
+
+
+@router.get("/decks/{deck_id}/pdf")
+def original_pdf(deck_id: str, user=Student, db: Session = Db):
+    owned(db, user, deck_id)
+    pdf = db.get(RecallPDF, deck_id)
+    if not pdf:
+        raise HTTPException(404, "Original PDF unavailable.")
+    return Response(pdf.content, media_type="application/pdf", headers={"Cache-Control": "private, no-store"})
+
+
+class QuestionFlag(BaseModel):
+    index: int = Field(ge=0)
+    reason: Literal["Ambiguous wording", "Unsupported answer"]
+    note: str = Field(default="", max_length=1000)
+
+
+@router.put("/decks/{deck_id}/flag")
+def flag_question(deck_id: str, data: QuestionFlag, user=Student, db: Session = Db):
+    deck = owned(db, user, deck_id, lock=True)
+    if data.index >= len(deck.cards):
+        raise HTTPException(404, "Question not found.")
+    key = str(data.index)
+    flag = {"reason": data.reason, "note": data.note.strip()}
+    deck.progress = {**deck.progress, key: {**deck.progress.get(key, {}), "flag": flag}}
+    db.commit()
+    return flag
 
 
 class CardAction(BaseModel):
@@ -150,7 +186,8 @@ def teach(deck_id: str, action: Explanation, user=Student, db: Session = Db):
         history = []
     source, card = deck.source, deck.cards[action.index]
     db.commit()
-    grade = recall_ai.teach(source, card, history, action.reply)
+    grade = recall_ai.teach(source_text(source), card, history, action.reply)
+    grade["location"] = locate(source, grade["evidence"])
     lock_rewards(db, user)
     deck = owned(db, user, deck_id, lock=True)
     check_card(deck, action)
@@ -167,7 +204,10 @@ class Start(BaseModel):
 
 class Choice(BaseModel):
     position: int = Field(ge=0)
-    choice: int = Field(ge=0, le=3)
+    choice: int | None = Field(default=None, ge=0, le=3)
+    confidence: Literal["sure", "guessed"] | None = None
+    rating: Literal["again", "good"] | None = None
+    explanation: str = Field(default="", max_length=2500)
 
 
 def utcnow():
@@ -179,15 +219,67 @@ def round_view(game, deck):
     deadline = game.deadline.replace(tzinfo=timezone.utc) if game.deadline else None
     expired = bool(deadline and utcnow() >= deadline)
     finished = position >= len(game.items)
-    view = dict(id=game.id, challenge=game.challenge, mode=game.mode, title=deck.title,
+    view = dict(id=game.id, challenge=game.challenge, mode=game.mode, title="Your ten-minute session" if game.mode == "ten" else deck.title,
                 position=position, total=len(game.items), deadline=deadline, done=finished or expired,
                 expired=expired and not finished, score=sum(a["correct"] for a in game.answers),
                 xp=game.xp, last=game.answers[-1] if game.answers else None)
+    if game.mode == "ten":
+        view["sequence"] = [dict(label=item["label"],question=item["question"],
+                                result=game.answers[i] if i<position else None)
+                            for i,item in enumerate(game.items)]
     if not view["done"]:
         item = game.items[position]
-        card = deck.cards[item["index"]]
-        view["current"] = dict(question=card["question"], topic=card["topic"], kind=card["kind"], choices=item["choices"])
+        if game.mode == "ten":
+            view["current"] = dict(question=item["question"], activity=item["activity"], topic=item["title"],
+                                   kind=item["label"], choices=item.get("choices", []))
+            if item.get("visual"):
+                view["current"]["visual"] = item["visual"]
+            if item["activity"] != "quiz":
+                view["current"]["reference"] = item["reference"]
+        else:
+            card = deck.cards[item["index"]]
+            view["current"] = dict(question=card["question"], topic=card["topic"], kind=card["kind"], choices=item["choices"])
     return view
+
+
+@router.get("/ten")
+def preview_ten(user=Student, db: Session = Db):
+    items, version, _, sample = session_plan(db, user)
+    return dict(items=[{k: row[k] for k in ("activity", "label", "question", "title")} for row in items],
+                version=version, sample=bool(sample))
+
+
+class TenStart(BaseModel):
+    version: str = Field(min_length=64, max_length=64)
+    request_id: UUID
+
+
+@router.post("/ten", status_code=201)
+def start_ten(data: TenStart, user=Student, db: Session = Db):
+    lock_rewards(db, user)
+    identifier = str(uuid5(NAMESPACE_URL, f"ten:{user.id}:{data.request_id}"))
+    existing = db.get(RecallRound, identifier, with_for_update=True)
+    if existing:
+        return {"id": existing.id}
+    items, version, decks, sample = session_plan(db, user)
+    if version != data.version:
+        raise HTTPException(409, "Your study queue changed. Check the refreshed preview before starting.")
+    if sample:
+        db.add(sample)
+        db.flush()
+    lookup = {d.id: d for d in decks}
+    for item in items:
+        if "deck_id" in item:
+            card = lookup[item["deck_id"]].cards[item["index"]]
+            if item["activity"] == "quiz":
+                item["choices"] = random.sample([card["answer"], *card["distractors"]], 4)
+            else:
+                item["reference"] = card["explanation"] if item["activity"] == "viva" else card["answer"]
+    game = RecallRound(id=identifier, user_id=user.id, deck_id=decks[0].id, mode="ten", items=items,
+                       deadline=utcnow() + timedelta(minutes=10))
+    db.add(game)
+    db.commit()
+    return {"id": identifier}
 
 
 @router.post("/decks/{deck_id}/rounds", status_code=201)
@@ -239,11 +331,41 @@ def answer(round_id: str, data: Choice, user=Student, db: Session = Db):
     if data.position != view["position"]:
         raise HTTPException(409, "Refresh this round to see the current question.")
     item = game.items[data.position]
-    card = deck.cards[item["index"]]
-    correct = item["choices"][data.choice] == card["answer"]
-    game.answers = [*game.answers, dict(correct=correct, answer=card["answer"], explanation=card["explanation"])]
-    if deck.user_id == user.id:
-        record(db, user, deck, item["index"], "good" if correct else "again")
+    if item.get("deck_id") and item["deck_id"] != deck.id:
+        deck = owned(db, user, item["deck_id"], lock=True)
+    activity = item.get("activity", "quiz")
+    if activity == "quiz":
+        if data.choice is None or data.choice >= len(item["choices"]):
+            raise HTTPException(422, "Select an answer.")
+        card = deck.cards[item["index"]]
+        selected = item["choices"][data.choice]
+        correct = selected == card["answer"]
+        question = db.get(Question, card["question_id"]) if card.get("question_id") else None
+        if question and selected in question.options:
+            db.add(Attempt(user_id=user.id, question_id=question.id, request_id=uid(),
+                           selected_index=question.options.index(selected), confidence=data.confidence, correct=correct))
+        result = dict(correct=correct, selected=selected, date=utcnow().isoformat(), answer=card["answer"], explanation=card["explanation"],
+                      confidence=data.confidence, follow_up=(card.get("transfer_question") or follow_up(selected, card["answer"]))
+                      if not correct and data.confidence == "sure" else None)
+        if deck.user_id == user.id:
+            key = str(item["index"])
+            state = quiz_state(deck.progress.get(key, {}), correct, data.confidence, local_today(user))
+            deck.progress = {**deck.progress, key: state}
+            award(db, user, f"deck:{deck.id}:{key}:{state['day']}", "recall_practice")
+            result["review_due"] = state["due"]
+            result["citation"] = dict(deck=deck.id, index=item["index"], quote=card["evidence"],
+                                      location=card.get("location", {}), flag=state.get("flag"))
+    else:
+        if not data.rating or (activity == "viva" and not data.explanation.strip()):
+            raise HTTPException(422, "Complete the prompt and rate your recall.")
+        correct = data.rating == "good"
+        if "saved_id" in item:
+            save_review(db, user, item["saved_id"], data.rating)
+        else:
+            record(db, user, deck, item["index"], data.rating)
+        result = dict(correct=correct, answer=item["reference"], explanation="", self_rated=True,
+                      response=data.explanation.strip())
+    game.answers = [*game.answers, result]
     if game.mode == "cram" and not correct and len(game.items) < 30:
         game.items = [*game.items, item]
     if len(game.answers) == len(game.items):

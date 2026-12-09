@@ -5,7 +5,7 @@ import { styles as s, colors, fonts } from "../theme";
 import Button from "./Button";
 import PipBuddy from "./PipBuddy";
 export default function QuestionCard({
-  q,
+  q,confidence,onConfidence,
   index,
   total,
   selected,
@@ -105,7 +105,7 @@ export default function QuestionCard({
                 {String.fromCharCode(65 + i)}
               </Text>
               <Text style={[s.body, { fontSize: 14, lineHeight: 22, flex: 1 }]}>
-                {option}
+                {option}{correct&&result.confidence==="guessed"&&result.review_due?" · Review "+result.review_due:""}
               </Text>
               {correct && (
                 <Ionicons
@@ -118,6 +118,7 @@ export default function QuestionCard({
           );
         })}
       </View>
+      {!result&&onConfidence&&<View><Text style={s.small}>How confident are you?</Text><View style={s.row}>{["sure","guessed"].map(v=><Button key={v} disabled={pending} variant={confidence===v?"primary":"secondary"} title={v==="sure"?"Sure":"Guessed"} onPress={()=>onConfidence(v)}/>)}</View></View>}
       {result && (
         <View
           accessibilityLiveRegion="polite"
@@ -155,6 +156,7 @@ export default function QuestionCard({
             {q.options[result.correct_index]}
           </Text>
           <Text style={s.small}>{result.explanation}</Text>
+          {result.follow_up&&<Text style={s.body}>Follow-up · {result.follow_up}</Text>}
           <Button
             title="Read the source"
             variant="secondary"

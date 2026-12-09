@@ -1,3 +1,4 @@
+import {ReviewDiagram} from "../components/DiagramSpotters";
 import { useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -33,7 +34,7 @@ export default function SavedStudy({ kind }) {
     [reviewed, setReviewed] = useState(new Set());
   const swipeStart = useRef(null);
   const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: user.timezone,
+    timeZone: user?.timezone || "UTC",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -288,6 +289,7 @@ export default function SavedStudy({ kind }) {
               <span className={s.chip}>
                 {due.length} left in this round · {current.subject}
               </span>
+              {current.visual && <ReviewDiagram key={current.id} visual={current.visual} reveal={flipped}/>}
               <div
                 className={s.reviewDeck}
                 onPointerDown={(event) => {

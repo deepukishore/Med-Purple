@@ -39,19 +39,7 @@ npm run web
 
 4. Open **http://localhost:4173**. Keep the frontend terminal open.
 
-The backend reads its MySQL connection from `backend/.env`. Apply schema changes with Alembic after pulling backend migrations.
-
-### Recall studio
-
-Open **Learn → Recall studio** or visit `/recall`. The foundation sampler lets you try spaced recall, quizzes, audio playback and class challenges immediately.
-
-For custom decks and teach-back, install the updated backend requirements, run `python -m alembic upgrade head` in `backend/`, and set `OPENAI_API_KEY` in `backend/.env`. Restart the API after changing the environment. The default `RECALL_MODEL` is `gpt-4o-mini`. A replacement model must support strict JSON Schema outputs for Chat Completions.
-
-Import pasted notes, a text-based PDF, a DOCX or UTF-8 TXT file, or a captioned YouTube video. Uploads are limited to 5 MB and extracted sources to 60,000 characters. If captions are unavailable, paste the transcript. Generation sends the extracted material to OpenAI. The backend saves the source text, deck and progress under the student's account.
-
-Each generated deck includes source excerpts, exam questions, teach-back feedback and a conversational script for browser speech synthesis. Audio length varies with the device voice. Spaced reviews use SM-2 intervals. Mastery counts cards recalled successfully on at least two different study days whose latest rating is Good or Easy. Exam Tomorrow prioritizes the weakest fifth of practiced topics with evidence of difficulty, repeats misses, and ends at completion or after 15 minutes.
-
-Starting a class challenge creates an invite link to a five-question round. Each participant gets a two-minute timer and one attempt per challenge. Friends need access to the same app host for the link to work.
+The backend reads its MySQL connection from `backend/.env`. Apply schema changes with Alembic after pulling backend migrations. The latest migration adds persistent study stories, including their audiences, interactions, and highlights.
 
 ### Check that everything is running
 
@@ -382,6 +370,14 @@ Startup opens Login for guest/signed-out users on web and native. Signed-in user
 
 ## Human body atlas
 
-The web Anatomy page now opens a layered atlas with 2,491 named mesh parts: bones, muscles, joints/ligaments, blood vessels, lymphatic structures, brain/nerves, organs, skin and fascia. Layers load on demand. Search, select, hide, isolate, zoom to selection and rotate the body; related Wikipedia reference details require internet access. Organ studies retains the schematic organ viewer. Tissues & histology includes original teaching diagrams and notes, not microscope slides.
+In web Anatomy, **Human body atlas** opens the layered atlas with 2,491 named mesh parts: bones, muscles, joints/ligaments, blood vessels, lymphatic structures, brain/nerves, organs, skin and fascia. Layers load on demand. Search, select, hide, isolate, zoom to selection and rotate the body; related Wikipedia reference details require internet access. Organ studies retains the schematic organ viewer. Tissues & histology includes original teaching diagrams and notes, not microscope slides.
 
 This is adult male reference anatomy, with simplified source geometry; coverage does not represent every anatomical variation. Model attribution and licences are shipped in web/public/atlas. All atlas assets are local to the web build. The mobile app retains its existing anatomy screen. Run node scripts/verify_atlas.cjs to check public meshes and node scripts/build_bodyparts.cjs to rebuild the supplemental BodyParts3D layers from the retained source archive and tables.
+
+## Practical atlas and offline review
+
+Run Alembic through revision `d3100902` and restart the API. The Home heart opens the practical at the current viewing angle. Anatomy also exposes the full body atlas, the existing bone collection, and private image spotters. A wrong identification schedules a flashcard. Downloaded review sessions include their diagrams.
+
+Open `/notebook` for question-bank attempts and linked retries, `/exam-prep` for the syllabus, and `/clinical/pair` for the two-person history station. Both classmates need a reachable web origin and separate sessions. The patient brief and feedback reveal are controlled by the API. Use an existing call or practise together in person.
+
+In Expo, open **Flashcards → Offline review**. The app commits each rating to account-specific SQLite storage. An online sync commits the whole pack and its receipt in one database transaction. The native notebook is available from Exam prep.

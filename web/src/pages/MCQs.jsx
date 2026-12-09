@@ -1,3 +1,4 @@
+import { NotebookAction } from "./Notebook";
 import { useEffect, useState, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Trophy, Target, BookOpen, Sparkle } from "@phosphor-icons/react";
@@ -6,6 +7,7 @@ import usePageMeta from "../hooks/usePageMeta";
 import { api, useApp } from "../context/AppContext";
 import Button from "../components/Button";
 import QuestionCard from "../components/QuestionCard";
+import AnswerConfidence, {ConfidenceFeedback} from "../components/AnswerConfidence";
 import MCQPatient from "../components/MCQPatient";
 import { MCQLevels, MCQXP, MCQAnswerKey } from "../components/MCQJourney";
 import { PageSkeleton, ErrorState, EmptyState } from "../components/States";
@@ -37,11 +39,13 @@ export default function MCQs() {
     );
   const [index, setIndex] = useState(0),
     [selected, setSelected] = useState(null),
+    [confidence, setConfidence] = useState(null),
     [result, setResult] = useState(null),
     [examMode, setExamMode] = useState(false),
     [examSession, setExamSession] = useState(null),
     [examIndex, setExamIndex] = useState(0),
     [examSelected, setExamSelected] = useState(null),
+    [examConfidence, setExamConfidence] = useState(null),
     [examResult, setExamResult] = useState(null),
     [examExpired, setExamExpired] = useState(false),
     [examClock, setExamClock] = useState(Date.now()),
@@ -128,6 +132,7 @@ export default function MCQs() {
     resetRound(data.items, 1);
   }, [data]);
   function resetRound(questions, nextRound) {
+    setConfidence(null);
     setItems(questions);
     setIndex(0);
     setSelected(null);
@@ -152,6 +157,7 @@ export default function MCQs() {
       const answer = await api.post(`/mcqs/${q.id}/answer`, {
         selected_index: selected,
         request_id: requestId.current,
+        confidence,
       });
       setResult(answer);
       emitStudyEvent(answer.correct ? "answer-correct" : "answer-wrong", {
@@ -219,6 +225,7 @@ export default function MCQs() {
       return;
     }
     setIndex((i) => i + 1);
+    setConfidence(null);
     setSelected(null);
     setResult(null);
     setRequestError("");
@@ -268,6 +275,7 @@ export default function MCQs() {
       });
       setExamSession(session);
       setExamIndex(0);
+      setExamConfidence(null);
       setExamSelected(null);
       setExamResult(null);
       setExamExpired(false);
@@ -288,18 +296,20 @@ export default function MCQs() {
       await api.post(`/mcqs/exam-sessions/${examSession.id}/answers`, {
         question_id: question.id,
         selected_index: examSelected,
+        confidence: examConfidence,
       });
       setExamSession((current) => ({
         ...current,
         items: current.items.map((item) =>
           item.id === question.id
-            ? { ...item, selected_index: examSelected }
+            ? { ...item, selected_index: examSelected, confidence:examConfidence }
             : item,
         ),
       }));
       if (examIndex + 1 < examSession.items.length) {
         setExamIndex((current) => current + 1);
-        setExamSelected(null);
+        setExamSelected(examSession.items[examIndex+1].selected_index);
+        setExamConfidence(examSession.items[examIndex+1].confidence);
       } else {
         completeExam();
       }
@@ -470,6 +480,7 @@ export default function MCQs() {
                 {examResult.progress?.xp ?? progress?.xp} XP total · exam
                 rewards are higher for passing.
               </p>
+              <NotebookAction/>
               {examResult.items.map((item, itemIndex) => (
                 <article className={s.examReview} key={item.id}>
                   <strong>
@@ -483,6 +494,7 @@ export default function MCQs() {
                   </p>
                   <p>Correct answer: {item.options[item.correct_index]}</p>
                   <p>{item.explanation}</p>
+                  <ConfidenceFeedback result={item} />
                   <a href={item.source_url} target="_blank" rel="noreferrer">
                     Read the source
                   </a>
@@ -547,6 +559,7 @@ export default function MCQs() {
                         </button>
                       ))}
                     </div>
+                    <AnswerConfidence value={examConfidence} onChange={setExamConfidence} disabled={examPending}/>
                     {examError && <p role="alert">{examError}</p>}
                     <div className={s.examActions}>
                       <Button
@@ -554,6 +567,7 @@ export default function MCQs() {
                         disabled={examIndex === 0 || examPending}
                         onClick={() => {
                           setExamIndex((current) => current - 1);
+                          setExamConfidence(examSession.items[examIndex - 1].confidence);
                           setExamSelected(
                             examSession.items[examIndex - 1].selected_index ??
                               null,
@@ -568,6 +582,7 @@ export default function MCQs() {
                         onClick={() => {
                           if (examIndex + 1 < examSession.items.length) {
                             setExamIndex((current) => current + 1);
+                            setExamConfidence(examSession.items[examIndex + 1].confidence);
                             setExamSelected(
                               examSession.items[examIndex + 1].selected_index ??
                                 null,
@@ -660,7 +675,7 @@ export default function MCQs() {
                     )}
                   </div>
                 )}
-                <div className={s.completeActions}>
+                <div className={s.completeActions}><NotebookAction />
                   {missed.length > 0 && (
                     <Button
                       onClick={() =>
@@ -714,6 +729,8 @@ export default function MCQs() {
                 index={index}
                 total={items.length}
                 selected={selected}
+                confidence={confidence}
+                onConfidence={value => {setConfidence(value); requestId.current = createRequestId();}}
                 onSelect={(value) => {
                   setSelected(value);
                   setRequestError("");

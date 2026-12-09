@@ -151,8 +151,11 @@ def delete_me(
 ):
     from app.models import CardReview, StudyBlock, Discussion, DiscussionReply, MCQCompletion, MCQExamSession, DiscussionLike, DiscussionReaction, DiscussionReplyLike, XPEvent, FocusSession, FeatureState, QuickCapture, StudySet, StudyHistory, StudyRoomMessage, CollaborativeNote
     from sqlalchemy import update
-    from app.models import RecallDeck, RecallRound
+    from app.models import RecallDeck, RecallPDF, RecallRound
+    from app.models import StudyDiagram, StudySubmission, ClinicalStation, OfflinePack
+    db.execute(delete(ClinicalStation).where((ClinicalStation.candidate == user.id) | (ClinicalStation.patient == user.id)))
     deck_ids = select(RecallDeck.id).where(RecallDeck.user_id == user.id)
+    db.execute(delete(RecallPDF).where(RecallPDF.deck_id.in_(deck_ids)))
     db.execute(delete(RecallRound).where(RecallRound.deck_id.in_(deck_ids)))
     owned_threads = select(Discussion.id).where(Discussion.user_id == user.id)
     owned_replies = select(DiscussionReply.id).where(DiscussionReply.user_id == user.id)
@@ -168,6 +171,7 @@ def delete_me(
         if feature_state else None
     )
     for model in (
+        StudyDiagram, StudySubmission, OfflinePack,
         RecallRound,
         RecallDeck,
         DiscussionLike,

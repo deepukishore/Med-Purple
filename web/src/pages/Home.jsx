@@ -13,8 +13,7 @@ import {
 } from "@phosphor-icons/react";
 import useData from "../hooks/useData";
 import usePageMeta from "../hooks/usePageMeta";
-import HomeSpecimenStage from "../components/HomeSpecimenStage";
-import HeroStage from "../components/HeroStage";
+import {HomePlate} from "../components/HeartPlate";
 import TiltCard from "../components/TiltCard";
 import QuickRecall from "../components/QuickRecall";
 import StoryBar from "../components/StoryBar";
@@ -45,58 +44,7 @@ export default function Home() {
 
   return (
     <main className={`${s.desk} ${s.homeWorld}`}>
-      <header className={s.opening}>
-        <HeroStage variant="home" />
-        <div className={s.openingLayout}>
-          <div className={s.openingCopy}>
-            <span className={s.openingKicker}><i /> Med Purple, anatomy in motion</span>
-            <h1>See the body.<br /><em>Know why.</em></h1>
-            <p>
-              Step into a medical study space made for looking closer, testing what you know, and keeping the ideas that matter.
-            </p>
-            <nav className={s.openingActions} aria-label="Start studying">
-              <Link className={s.actionPrimary} to="/anatomy">
-                Enter the anatomy atlas <ArrowRight size={17} />
-              </Link>
-              <Link className={s.actionSecondary} to={nextPath}>
-                {nextLabel} <ArrowUpRight size={16} />
-              </Link>
-            </nav>
-            <div className={s.heroProof} aria-label="Anatomy reference details">
-              <span><strong>9</strong><small>layers</small></span>
-              <i aria-hidden="true" />
-              <span><strong>2,491</strong><small>named mesh parts</small></span>
-              <i aria-hidden="true" />
-              <span><strong>01</strong><small>reference specimen</small></span>
-            </div>
-            {record && (
-              <Link className={s.heroProgress} to="/progress">
-                <span className={s.progressGlyph}><Target size={17} /></span>
-                <span>
-                  <strong>{totalAnswered.toLocaleString()} questions answered</strong>
-                  <small>{record.streak ? `${record.streak} day study streak` : "Your practice history is ready to grow"}</small>
-                </span>
-                <ArrowUpRight size={16} />
-              </Link>
-            )}
-            {progress.error && (
-              <button className={s.inlineRetry} type="button" onClick={progress.reload}>
-                Study totals are unavailable. Retry
-              </button>
-            )}
-          </div>
-          <HomeSpecimenStage className={s.openingStage} progress={record} />
-        </div>
-        <a className={s.scrollCue} href="#study-path">
-          <span>Scroll into your next study move</span><ArrowDown size={15} />
-        </a>
-      </header>
-      <div className={s.ticker} aria-label="Reference anatomy study facts">
-        <span>9 LAYERS</span><i aria-hidden="true">✦</i>
-        <span>2,491 NAMED MESH PARTS</span><i aria-hidden="true">✦</i>
-        <span>TOUCH GRASS AFTER THIS SET</span><i aria-hidden="true">✦</i>
-        <span>ANATOMY, IN MOTION</span>
-      </div>
+      <HomePlate answered={totalAnswered}/>
 
       <section className={s.studyPath} id="study-path" aria-labelledby="study-path-title">
         <div className={s.pathIntro}>
@@ -107,7 +55,7 @@ export default function Home() {
           <p>Move from an anatomical view to a real question, then save a prompt for the next time you sit down.</p>
         </div>
         <div className={s.pathRail}>
-          <TiltCard as={Link} to="/anatomy" className={`${s.pathStop} ${s.pathSee}`}>
+          <TiltCard as={Link} to="/anatomy?mode=atlas" className={`${s.pathStop} ${s.pathSee}`}>
             <span className={s.pathStepNo}>01 / SEE</span>
             <span className={s.pathSymbol}><Cube size={23} weight="duotone" /></span>
             <span className={s.pathTitle}>Explore a structure</span>
